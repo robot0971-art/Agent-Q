@@ -412,26 +412,9 @@ Run it with:
 dotnet run --project .\csharp\AgentQ.MockService
 ```
 
-The mock service listens on `http://localhost:18080/` by default. Override the listener prefix with `AGENTQ_MOCK_URL` when running in containers or another host environment.
+The mock service listens on `http://localhost:18080/` by default. Override the URL with `AGENTQ_MOCK_URL` to use another localhost port.
 
-## Docker
-
-The Windows desktop app is not containerized because it is a WPF application. Docker support currently targets the mock provider service used by CLI and provider parity workflows.
-
-Build and run the mock service with Docker Compose:
-
-```powershell
-docker compose up --build mockservice
-```
-
-Or build the image directly:
-
-```powershell
-docker build -f .\Dockerfile.mockservice -t agentq-mockservice:local .
-docker run --rm -p 18080:18080 agentq-mockservice:local
-```
-
-The container sets `AGENTQ_MOCK_URL=http://*:18080/` so the service is reachable through the published port.
+The integration tests (`MockParityIntegrationTests`, `AutomationCliIntegrationTests`) start the mock service in-process, so provider parity and the CLI JSON round trip are covered by `dotnet test` without Docker or an API key.
 
 ## CI
 
@@ -440,12 +423,11 @@ GitHub Actions is configured in `.github/workflows/ci.yml`.
 The CI workflow:
 
 - restores and builds `csharp/AgentQ.sln` on `windows-latest`
-- runs the full Release test suite
+- checks formatting with `dotnet format --verify-no-changes`
+- runs the full Release test suite, including the mock service integration tests
 - packs the CLI as a .NET tool package
 - publishes the Windows desktop app as a self-contained `win-x64` package
 - uploads CLI packages, desktop packages, and test results as artifacts
-- builds the mock service Docker image on `ubuntu-latest`
-- starts the mock service container and runs a CLI JSON smoke test against it
 
 ## Release Artifacts
 
