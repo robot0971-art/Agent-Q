@@ -2004,13 +2004,7 @@ public sealed class DesktopServiceTests
         {
             if (result?.ProcessId > 0)
             {
-                try
-                {
-                    Process.GetProcessById(result.ProcessId).Kill(entireProcessTree: true);
-                }
-                catch
-                {
-                }
+                await ProcessTreeTerminator.KillAsync(result.ProcessId);
             }
         }
     }
@@ -2051,18 +2045,13 @@ public sealed class DesktopServiceTests
             Assert.False(File.Exists(Path.Combine(root, ".agentq", "local-server", "session.json")));
             await Task.Delay(250);
             Assert.Throws<ArgumentException>(() => Process.GetProcessById(first.ProcessId));
+            await AssertLocalServerStoppedRespondingAsync(first.Url);
         }
         finally
         {
             if (first.ProcessId > 0)
             {
-                try
-                {
-                    Process.GetProcessById(first.ProcessId).Kill(entireProcessTree: true);
-                }
-                catch
-                {
-                }
+                await ProcessTreeTerminator.KillAsync(first.ProcessId);
             }
         }
     }
@@ -2113,13 +2102,7 @@ public sealed class DesktopServiceTests
             if (processLine != null &&
                 int.TryParse(processLine.Replace("Process ID:", string.Empty, StringComparison.Ordinal).Trim(), out var processId))
             {
-                try
-                {
-                    Process.GetProcessById(processId).Kill(entireProcessTree: true);
-                }
-                catch
-                {
-                }
+                await ProcessTreeTerminator.KillAsync(processId);
             }
         }
     }
@@ -2171,6 +2154,32 @@ public sealed class DesktopServiceTests
         Assert.Contains("stop_local_server", permissionEnforcer.RequestedTools);
         await Task.Delay(250);
         Assert.Throws<ArgumentException>(() => Process.GetProcessById(processId));
+        var url = System.Text.RegularExpressions.Regex.Match(startResult, @"http://127\.0\.0\.1:\d+/").Value;
+        Assert.False(string.IsNullOrEmpty(url), startResult);
+        await AssertLocalServerStoppedRespondingAsync(url);
+    }
+
+    private static async Task AssertLocalServerStoppedRespondingAsync(string url)
+    {
+        // The wrapper PID disappearing is not enough: the node server is a grandchild and
+        // previously survived Process.Kill(entireProcessTree: true).
+        using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(1) };
+        var deadline = DateTime.UtcNow.AddSeconds(5);
+        while (DateTime.UtcNow < deadline)
+        {
+            try
+            {
+                using var response = await client.GetAsync(url);
+            }
+            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+            {
+                return;
+            }
+
+            await Task.Delay(200);
+        }
+
+        Assert.Fail($"Local server still responds after stop: {url}");
     }
 
     [Fact]

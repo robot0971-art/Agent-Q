@@ -110,7 +110,7 @@ public sealed class DesktopLocalServerService
         var error = await ReadShortErrorAsync(stderrPath, stdoutPath, ct);
         if (!process.HasExited)
         {
-            TryKill(process);
+            await ProcessTreeTerminator.KillAsync(process.Id, CancellationToken.None);
         }
 
         return LocalServerStartResult.Failed(
@@ -159,18 +159,10 @@ public sealed class DesktopLocalServerService
 
         Sessions.TryRemove(workspaceKey, out _);
         DeleteSessionFile(workspaceKey);
-        if (IsProcessAlive(session.ProcessId))
+        if (IsProcessAlive(session.ProcessId) &&
+            !await ProcessTreeTerminator.KillAsync(session.ProcessId, ct))
         {
-            try
-            {
-                using var process = Process.GetProcessById(session.ProcessId);
-                process.Kill(entireProcessTree: true);
-                await process.WaitForExitAsync(ct);
-            }
-            catch
-            {
-                return LocalServerStopResult.Failed($"Failed to stop local server process {session.ProcessId}.");
-            }
+            return LocalServerStopResult.Failed($"Failed to stop local server process {session.ProcessId}.");
         }
 
         callbacks?.OnRunStep?.Invoke(
@@ -380,17 +372,6 @@ public sealed class DesktopLocalServerService
         using var listener = new TcpListener(IPAddress.Loopback, 0);
         listener.Start();
         return ((IPEndPoint)listener.LocalEndpoint).Port;
-    }
-
-    private static void TryKill(Process process)
-    {
-        try
-        {
-            process.Kill(entireProcessTree: true);
-        }
-        catch
-        {
-        }
     }
 
     private static bool IsProcessAlive(int processId)
