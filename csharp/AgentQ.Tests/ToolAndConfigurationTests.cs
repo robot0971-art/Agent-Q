@@ -706,6 +706,73 @@ public sealed class ToolAndConfigurationTests : IDisposable
     }
 
     [Fact]
+    public async Task BashTool_TimeoutTerminatesGrandchildProcesses()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        using var workspace = new TemporaryWorkspace();
+        int port;
+        using (var listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0))
+        {
+            listener.Start();
+            port = ((System.Net.IPEndPoint)listener.LocalEndpoint).Port;
+        }
+
+        var markerPath = Path.Combine(workspace.RootPath, "listening.txt");
+        File.WriteAllText(Path.Combine(workspace.RootPath, "package.json"), """{"scripts":{"hold":"node hold.js"}}""");
+        File.WriteAllText(
+            Path.Combine(workspace.RootPath, "hold.js"),
+            $"require('http').createServer((q, s) => s.end('alive')).listen({port}, '127.0.0.1', () => require('fs').writeFileSync('listening.txt', String(process.pid)));");
+        var url = $"http://127.0.0.1:{port}/";
+        var tool = new BashTool();
+        var serverProcessId = 0;
+
+        try
+        {
+            // powershell -> npm.cmd -> node npm-cli -> cmd -> node hold.js, the same tree as a dev
+            // server started with npm. Process.Kill(entireProcessTree: true) left node hold.js alive.
+            var result = await tool.ExecuteAsync(new Dictionary<string, object?>
+            {
+                ["command"] = $"Set-Location -LiteralPath '{workspace.RootPath}'; npm run hold",
+                ["timeout"] = 4000
+            });
+
+            Assert.True(result.IsError);
+            Assert.Contains("timed out", result.ErrorMessage, StringComparison.OrdinalIgnoreCase);
+            Assert.True(File.Exists(markerPath), "The node server never started, so the test proves nothing.");
+            serverProcessId = int.Parse(File.ReadAllText(markerPath));
+
+            using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(1) };
+            var deadline = DateTime.UtcNow.AddSeconds(5);
+            var stopped = false;
+            while (!stopped && DateTime.UtcNow < deadline)
+            {
+                try
+                {
+                    using var response = await client.GetAsync(url);
+                    await Task.Delay(200);
+                }
+                catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+                {
+                    stopped = true;
+                }
+            }
+
+            Assert.True(stopped, $"node grandchild still serves {url} after the BashTool timeout.");
+        }
+        finally
+        {
+            if (serverProcessId > 0)
+            {
+                await ProcessTreeTerminator.KillAsync(serverProcessId);
+            }
+        }
+    }
+
+    [Fact]
     public void BashTool_DescribesWindowsPowerShellSemantics()
     {
         var tool = new BashTool();

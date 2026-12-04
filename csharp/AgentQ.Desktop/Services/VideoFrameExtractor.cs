@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.IO;
+using AgentQ.Tools;
 
 namespace AgentQ.Desktop.Services;
 
@@ -99,7 +100,7 @@ public static class VideoFrameExtractor
 
             if (!process.WaitForExit(1500))
             {
-                process.Kill(entireProcessTree: true);
+                ProcessTreeTerminator.Kill(process.Id);
                 return false;
             }
 

@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Collections.Concurrent;
 using System.Text.Json;
+using AgentQ.Tools;
 
 namespace AgentQ.Desktop.Services;
 
@@ -334,7 +335,7 @@ public sealed class StdioMcpClient : IMcpClient, IDisposable
                 _sessionCts.Cancel();
                 if (!_process.HasExited)
                 {
-                    _process.Kill(entireProcessTree: true);
+                    ProcessTreeTerminator.Kill(_process.Id);
                 }
             }
             catch

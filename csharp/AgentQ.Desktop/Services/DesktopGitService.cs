@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Text;
+using AgentQ.Tools;
 
 namespace AgentQ.Desktop.Services;
 
@@ -201,7 +202,7 @@ public sealed class DesktopGitService
             {
                 if (!process.HasExited)
                 {
-                    process.Kill(entireProcessTree: true);
+                    await ProcessTreeTerminator.KillAsync(process.Id, CancellationToken.None);
                 }
 
                 return new GitCommandResult

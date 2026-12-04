@@ -3,6 +3,7 @@ using System.IO;
 using System.Text;
 using System.Text.Json;
 using System.Xml.Linq;
+using AgentQ.Tools;
 
 namespace AgentQ.Desktop.Services;
 
@@ -1794,7 +1795,7 @@ public sealed class WorkspaceAnalysisService
             {
                 try
                 {
-                    process.Kill(entireProcessTree: true);
+                    ProcessTreeTerminator.Kill(process.Id);
                 }
                 catch
                 {

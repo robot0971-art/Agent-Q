@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.IO;
 using System.Text;
+using AgentQ.Tools;
 
 namespace AgentQ.Desktop.Services;
 
@@ -72,7 +73,7 @@ public sealed class DesktopVerificationRunner(IEnumerable<IVerificationArtifactC
         {
             if (!process.HasExited)
             {
-                process.Kill(entireProcessTree: true);
+                await ProcessTreeTerminator.KillAsync(process.Id, CancellationToken.None);
             }
 
             throw new TimeoutException($"Verification timed out after {timeout.TotalSeconds:0} seconds.");

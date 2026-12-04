@@ -160,7 +160,7 @@ public class BashTool : ITool
             {
                 if (!process.HasExited)
                 {
-                    process.Kill(entireProcessTree: true);
+                    await ProcessTreeTerminator.KillAsync(process.Id, CancellationToken.None);
                 }
 
                 return ToolResult.Error($"Command timed out after {timeout}ms: {command}");

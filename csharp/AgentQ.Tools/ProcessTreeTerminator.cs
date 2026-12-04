@@ -16,12 +16,13 @@ namespace AgentQ.Tools;
 public static class ProcessTreeTerminator
 {
     private static readonly TimeSpan TaskKillTimeout = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan FallbackExitTimeout = TimeSpan.FromSeconds(5);
 
     /// <summary>
     /// Kills the process tree rooted at <paramref name="processId"/>.
     /// Returns true when the root process is no longer running.
     /// </summary>
-    public static async Task<bool> KillAsync(int processId, CancellationToken ct = default)
+    public static bool Kill(int processId)
     {
         if (processId <= 0)
         {
@@ -30,7 +31,7 @@ public static class ProcessTreeTerminator
 
         if (OperatingSystem.IsWindows())
         {
-            await TryTaskKillAsync(processId, ct);
+            TryTaskKill(processId);
         }
 
         if (IsAlive(processId))
@@ -39,7 +40,7 @@ public static class ProcessTreeTerminator
             {
                 using var process = Process.GetProcessById(processId);
                 process.Kill(entireProcessTree: true);
-                await process.WaitForExitAsync(ct);
+                process.WaitForExit(FallbackExitTimeout);
             }
             catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or Win32Exception)
             {
@@ -50,7 +51,13 @@ public static class ProcessTreeTerminator
         return !IsAlive(processId);
     }
 
-    private static async Task TryTaskKillAsync(int processId, CancellationToken ct)
+    /// <summary>
+    /// Kills the process tree off the calling thread. See <see cref="Kill(int)"/>.
+    /// </summary>
+    public static Task<bool> KillAsync(int processId, CancellationToken ct = default) =>
+        Task.Run(() => Kill(processId), ct);
+
+    private static void TryTaskKill(int processId)
     {
         var startInfo = new ProcessStartInfo
         {
@@ -66,43 +73,25 @@ public static class ProcessTreeTerminator
         startInfo.ArgumentList.Add("/T");
         startInfo.ArgumentList.Add("/F");
 
-        Process? taskkill;
         try
         {
-            taskkill = Process.Start(startInfo);
-        }
-        catch (Win32Exception)
-        {
-            return;
-        }
-
-        if (taskkill == null)
-        {
-            return;
-        }
-
-        using (taskkill)
-        {
-            using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            timeoutCts.CancelAfter(TaskKillTimeout);
-            var stdout = taskkill.StandardOutput.ReadToEndAsync(timeoutCts.Token);
-            var stderr = taskkill.StandardError.ReadToEndAsync(timeoutCts.Token);
-            try
+            using var taskkill = Process.Start(startInfo);
+            if (taskkill == null)
             {
-                await taskkill.WaitForExitAsync(timeoutCts.Token);
-                await Task.WhenAll(stdout, stderr);
+                return;
             }
-            catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+
+            // Drain the redirected output so taskkill never blocks on a full pipe.
+            _ = taskkill.StandardOutput.ReadToEndAsync();
+            _ = taskkill.StandardError.ReadToEndAsync();
+            if (!taskkill.WaitForExit(TaskKillTimeout))
             {
                 // taskkill hung; stop it and let the caller fall back to Process.Kill.
-                try
-                {
-                    taskkill.Kill();
-                }
-                catch (Exception ex) when (ex is InvalidOperationException or Win32Exception)
-                {
-                }
+                taskkill.Kill();
             }
+        }
+        catch (Exception ex) when (ex is Win32Exception or InvalidOperationException)
+        {
         }
     }
 

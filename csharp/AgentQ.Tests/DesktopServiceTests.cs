@@ -11513,7 +11513,7 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
         {
             if (!process.HasExited)
             {
-                process.Kill(entireProcessTree: true);
+                await ProcessTreeTerminator.KillAsync(process.Id);
             }
 
             throw new TimeoutException($"{fileName} {arguments} timed out after {timeoutSeconds} seconds.");
