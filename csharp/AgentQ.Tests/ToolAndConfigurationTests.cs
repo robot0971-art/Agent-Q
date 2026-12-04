@@ -732,12 +732,21 @@ public sealed class ToolAndConfigurationTests : IDisposable
 
         try
         {
+            // Warm up npm/node first: a cold start on a CI runner can take longer than a short
+            // timeout, and then the server never starts and the test proves nothing.
+            await tool.ExecuteAsync(new Dictionary<string, object?>
+            {
+                ["command"] = "npm --version",
+                ["timeout"] = 60000
+            });
+
             // powershell -> npm.cmd -> node npm-cli -> cmd -> node hold.js, the same tree as a dev
             // server started with npm. Process.Kill(entireProcessTree: true) left node hold.js alive.
+            // The timeout leaves room for npm to start node even on a slow runner.
             var result = await tool.ExecuteAsync(new Dictionary<string, object?>
             {
                 ["command"] = $"Set-Location -LiteralPath '{workspace.RootPath}'; npm run hold",
-                ["timeout"] = 4000
+                ["timeout"] = 12000
             });
 
             Assert.True(result.IsError);
