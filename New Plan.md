@@ -1,6 +1,6 @@
 # AgentQ Current Plan
 
-Updated: 2026-05-27
+Updated: 2026-12-04
 
 Implementation rule: finish items from top to bottom. When an item is implemented, verified, committed, and pushed, remove it from this file.
 
@@ -17,7 +17,23 @@ The main engine pieces are now present: Project Map, hybrid search, symbol searc
 
 AgentQ has reached the current 80% target for the internal Windows beta path: the demo-driven issues found so far are fixed or documented, visual evidence is covered by regression tests, release readiness is documented, and the core build/test/format gates are green.
 
-## Completed In This Pass
+## Completed In The 2026-12-04 Stabilization Pass
+
+- Workspace scripts run with an explicit `.\` path (`cmd /c .\build.cmd`, `cmd /c .\test.cmd`) so they work when `NoDefaultCurrentDirectoryInExePath` is set. The bare legacy forms stay in the verification allowlist.
+- Local dev servers and timed-out processes are stopped with `ProcessTreeTerminator` (`taskkill /T /F` first on Windows). `Process.Kill(entireProcessTree: true)` had left the node server alive behind powershell/npm. Applied to the local server, `BashTool`, verification runner, git, MCP stdio and ffmpeg paths, with regression tests that fail on the old code.
+- `global.json` pins the SDK to 10.0.x; tests now run on the .NET 10 runtime without `DOTNET_ROLL_FORWARD`.
+- `DesktopServiceTests` is split into partial class files by area; fully qualified test names are unchanged.
+- Task decomposition step agents share the parent's local server, skill, diagnostics and web search services.
+- `SendAsync` is split into `PrepareTurnAsync`, the primary path methods and `HandleNoToolResponseAsync` (partial class files); behavior is unchanged.
+- Known follow-ups:
+  - Servers started before the stop fix and no longer tracked by a session must be stopped manually.
+  - Previously saved `cmd /c test.cmd` commands still fail under `NoDefaultCurrentDirectoryInExePath`.
+  - `build.desktop.cmd` is not in the verification allowlist.
+  - `MultiAgentOrchestrator` is never constructed; decide whether to wire it up or remove it.
+  - The tool-batch part of the `SendAsync` loop is still inline.
+  - Integration tests were not run in this pass.
+
+## Completed In The 2026-05-27 Pass
 
 - Pulled and reviewed upstream changes from `b5d9aaf` to `428f554`.
 - Confirmed the pull was a clean fast-forward with no merge conflicts.

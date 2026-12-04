@@ -1,14 +1,14 @@
 # Agent Q 아키텍처 및 설계 구조 분석
 
-> 분석일: 2026-06-05  
+> 분석일: 2026-06-05 (2026-12-04 갱신: SendAsync 분리, 프로세스 트리 종료, SDK 고정 반영)  
 > 대상: Agent Q (C# 기반 AI 코딩 에이전트)
 
 ## 검토 결과
 
-`C:\Users\admin\Desktop\Agent Q.md`의 큰 구조 분석은 대체로 맞다. 다만 현재 푸쉬 가능한 코드 기준으로는 몇 가지를 보정해야 한다.
+이전에 작성된 외부 구조 분석 문서의 큰 구조 분석은 대체로 맞다. 다만 현재 코드 기준으로는 몇 가지를 보정해야 한다.
 
 - `EvidenceTrailPanel`이라는 View 이름은 현재 코드 기준으로는 `RunTimelinePanel`이 맞다.
-- `AgentCouncilPanel`, `AgentCouncilPanelViewModel`, `DesktopDiagnosticsService`는 현재 워킹트리에는 있으나 별도 미커밋 변경으로 남아 있으므로, 이 문서에서는 푸쉬 대상 구조로 확정하지 않는다.
+- `AgentCouncilPanel`, `AgentCouncilPanelViewModel`, `DesktopDiagnosticsService`는 이제 커밋된 코드에 포함되어 있다.
 - 새 프로젝트 생성은 이제 단순한 “모델이 `create_project_scaffold` 도구를 호출하면 생성” 흐름이 아니다. 승인 가능한 scaffold plan이 있으면 Desktop 서비스가 primary path로 직접 실행하는 구조가 핵심이다.
 - 로컬 서버 실행도 모델 도구 루프가 아니라 `TaskContract`가 감지한 `RunLocalServer` / `StopLocalServer` 요청을 Desktop 서비스가 직접 처리하는 primary path가 추가되었다.
 - `ExecutionLessonMemoryService`는 긴 대화 저장이 아니라 실패/성공에서 뽑은 행동 규칙과 실행 교훈을 `.agentq/lessons`에 저장하는 구조다.
@@ -117,6 +117,17 @@ confidence/replay/lesson 기록
 UI 최종 메시지와 run summary 갱신
 ```
 
+`DesktopAgentService`는 partial class이며, `SendAsync`의 단계는 파일별로 나뉘어 있다. 공개 API는 `SendAsync` 하나 그대로다.
+
+| 단계 | 메서드 | 파일 |
+|---|---|---|
+| 턴 준비: 의도 분류, TaskContract, scaffold plan, skill, context | `PrepareTurnAsync` → `TurnContext` 또는 명확화 질문 | `DesktopAgentService.TurnPreparation.cs` |
+| 결정적 primary path | `TryRunLocalServerPrimaryAsync`, `TryRunSafeScaffoldPrimaryAsync` (처리하지 않으면 `null`) | `DesktopAgentService.PrimaryPaths.cs` |
+| 도구 호출이 없는 모델 턴의 최종 답변 guard: 재시도/경고/대체/완료 | `HandleNoToolResponseAsync` (재시도면 `null`) | `DesktopAgentService.FinalResponseGuards.cs` |
+| 모델 호출과 도구 batch 루프, 최대 단계 종료 | `SendAsync` 본문 | `DesktopAgentService.cs` |
+
+작업 분해(`enableTaskDecomposition`)로 만든 하위 에이전트(`TaskExecutor`)는 부모의 로컬 서버, skill, 진단, 웹 검색 서비스를 같은 인스턴스로 공유한다. 현재 이 옵션을 켜는 호출처는 없다.
+
 ## 4. 새 프로젝트 생성 구조
 
 현재 설계의 핵심은 Safe Scaffold를 fallback이 아니라 primary path로 승격한 점이다.
@@ -164,6 +175,8 @@ DesktopLocalServerService
 ```
 
 UI는 `DesktopLocalServerState` 콜백으로 서버 상태를 받아 하단 바에 표시한다. `Open`은 URL을 브라우저로 열고, `Stop`은 기존 AgentQ 실행 흐름을 통해 deterministic stop path로 들어간다.
+
+서버 중지와 시간 초과 정리는 `ProcessTreeTerminator`(`AgentQ.Tools`)를 쓴다. Windows에서는 `taskkill /T /F`로 프로세스 트리 전체를 먼저 종료하고, 남은 경우에만 `Process.Kill(entireProcessTree: true)`로 대체한다. `Process.Kill`만으로는 powershell → npm → node 사슬의 손자 프로세스(실제 서버)가 남는 문제가 있었다. `BashTool`, 검증 실행, git, MCP stdio 서버 정리도 같은 도우미를 쓴다.
 
 ## 6. Execution Lesson Memory
 

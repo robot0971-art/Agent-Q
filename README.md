@@ -18,7 +18,7 @@ Current work is focused on desktop stabilization, regression coverage, and docum
 ## Requirements
 
 - Windows
-- .NET 10 SDK
+- .NET 10 SDK (`global.json` pins the repository to the 10.0.x feature bands; install it with `winget install Microsoft.DotNet.SDK.10`)
 
 ## Download and Install
 
@@ -504,10 +504,8 @@ Model IDs currently documented by OpenCode Go for the Chat Completions endpoint 
 
 ## Validation Snapshot
 
-Current local validation passed in this environment:
+Test counts change with almost every commit, so this README does not record them. Run `.\build.ps1` and `.\test.ps1` locally, or check the latest CI run, for the current result.
 
-- Latest local validation: `.\build.ps1` passed
-- Latest local validation: `.\test.ps1`: `267` tests passed
 - Next beta target: `v0.1.0-beta.8`
 - Expected release artifacts: `AgentQ-Setup-v0.1.0-beta.8.exe`, `AgentQ.Desktop-win-x64-v0.1.0-beta.8.zip`, and `AgentQ.Tool.0.1.0-beta.8.nupkg`
 
