@@ -13,10 +13,8 @@ public sealed partial class DesktopAgentService
     private async Task<string?> TryRunLocalServerPrimaryAsync(
         ProviderConfiguration config,
         string userText,
-        string effectiveWorkspaceRoot,
         AgentWorkMode workMode,
-        TurnIntentClassification turnIntent,
-        TaskContract taskContract,
+        TurnContext turn,
         bool desktopPrimaryExecutionEnabled,
         IPermissionEnforcer enforcer,
         DesktopToolCallbacks? toolCallbacks,
@@ -26,10 +24,13 @@ public sealed partial class DesktopAgentService
         List<string> executedCommands,
         List<ToolReplayEntry> replayEntries,
         int executedToolCount,
-        int touchedLessonsCount,
-        string turnTraceId,
         CancellationToken ct)
     {
+        var effectiveWorkspaceRoot = turn.EffectiveWorkspaceRoot;
+        var turnTraceId = turn.TurnTraceId;
+        var turnIntent = turn.TurnIntent;
+        var taskContract = turn.TaskContract;
+        var touchedLessonsCount = turn.TouchedLessons.Count;
         var shouldExecuteLocalServerDirectly = desktopPrimaryExecutionEnabled &&
             taskContract.IsActionable &&
             ShouldExecuteLocalServerDirectly(taskContract, workMode);
@@ -123,11 +124,8 @@ public sealed partial class DesktopAgentService
     private async Task<string?> TryRunSafeScaffoldPrimaryAsync(
         ProviderConfiguration config,
         string userText,
-        string effectiveWorkspaceRoot,
         AgentWorkMode workMode,
-        TurnIntentClassification turnIntent,
-        ProjectScaffoldPlanningResult projectScaffoldPlan,
-        ProjectMemory projectMemory,
+        TurnContext turn,
         bool desktopPrimaryExecutionEnabled,
         ToolRegistry toolRegistry,
         IPermissionEnforcer enforcer,
@@ -139,10 +137,14 @@ public sealed partial class DesktopAgentService
         List<ToolReplayEntry> replayEntries,
         Dictionary<string, int> editFailureTracker,
         int executedToolCount,
-        int touchedLessonsCount,
-        string turnTraceId,
         CancellationToken ct)
     {
+        var effectiveWorkspaceRoot = turn.EffectiveWorkspaceRoot;
+        var turnTraceId = turn.TurnTraceId;
+        var turnIntent = turn.TurnIntent;
+        var projectScaffoldPlan = turn.ProjectScaffoldPlan;
+        var projectMemory = turn.ProjectMemory;
+        var touchedLessonsCount = turn.TouchedLessons.Count;
         var shouldExecuteSafeScaffoldDirectly = desktopPrimaryExecutionEnabled &&
             turnIntent.AllowsDeterministicExecution &&
             ShouldExecuteSafeScaffoldDirectly(projectScaffoldPlan, workMode);
