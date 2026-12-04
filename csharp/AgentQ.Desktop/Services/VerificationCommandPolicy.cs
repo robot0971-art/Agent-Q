@@ -4,6 +4,11 @@ public static class VerificationCommandPolicy
 {
     private static readonly string[] AllowedCommands =
     [
+        // Workspace-local scripts use an explicit .\ path so they still run when
+        // NoDefaultCurrentDirectoryInExePath is set. The bare forms stay allowed for
+        // previously saved project memory and plans.
+        "cmd /c .\\build.cmd",
+        "cmd /c .\\test.cmd",
         "cmd /c build.cmd",
         "cmd /c test.cmd",
         "docker compose config",

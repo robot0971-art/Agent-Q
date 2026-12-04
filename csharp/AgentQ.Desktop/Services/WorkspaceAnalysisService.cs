@@ -190,9 +190,9 @@ public sealed class WorkspaceAnalysisService
 
     private static void DetectCommandFiles(WorkspaceAnalysis analysis)
     {
-        AddCommandIfExists(analysis, "build.desktop.cmd", "cmd /c build.desktop.cmd");
-        AddCommandIfExists(analysis, "build.cmd", "cmd /c build.cmd");
-        AddCommandIfExists(analysis, "test.cmd", "cmd /c test.cmd");
+        AddCommandIfExists(analysis, "build.desktop.cmd", "cmd /c .\\build.desktop.cmd");
+        AddCommandIfExists(analysis, "build.cmd", "cmd /c .\\build.cmd");
+        AddCommandIfExists(analysis, "test.cmd", "cmd /c .\\test.cmd");
     }
 
     private static void DetectDotNet(

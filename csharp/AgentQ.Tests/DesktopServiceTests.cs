@@ -4847,7 +4847,7 @@ public sealed class DesktopServiceTests
         using var document = JsonDocument.Parse(result.Content);
         var rootElement = document.RootElement;
         Assert.True(rootElement.GetProperty("succeeded").GetBoolean());
-        Assert.Equal("cmd /c test.cmd", rootElement.GetProperty("command").GetString());
+        Assert.Equal("cmd /c .\\test.cmd", rootElement.GetProperty("command").GetString());
         Assert.Equal(0, rootElement.GetProperty("exitCode").GetInt32());
         Assert.Contains("scaffold ok", rootElement.GetProperty("combinedOutput").GetString(), StringComparison.OrdinalIgnoreCase);
     }
@@ -6051,6 +6051,53 @@ public sealed class DesktopServiceTests
         Assert.False(VerificationCommandPolicy.IsAllowed("cmd /c cd .. && npm run build"));
         Assert.False(VerificationCommandPolicy.IsAllowed("cmd /c cd frontend & del * && npm run build"));
         Assert.False(VerificationCommandPolicy.IsAllowed("dotnet test csharp\\AgentQ.Tests\\AgentQ.Tests.csproj --filter FullyQualifiedName~DesktopServiceTests;Remove-Item"));
+    }
+
+    [Fact]
+    public void VerificationCommandPolicy_AllowsExplicitAndLegacyWorkspaceScriptCommands()
+    {
+        Assert.True(VerificationCommandPolicy.IsAllowed("cmd /c .\\build.cmd"));
+        Assert.True(VerificationCommandPolicy.IsAllowed("cmd /c .\\test.cmd"));
+        Assert.True(VerificationCommandPolicy.IsAllowed("cmd /c build.cmd"));
+        Assert.True(VerificationCommandPolicy.IsAllowed("cmd /c test.cmd"));
+        Assert.True(VerificationCommandPolicy.IsAllowed("cmd /c cd backend && cmd /c .\\test.cmd"));
+        Assert.False(VerificationCommandPolicy.IsAllowed("cmd /c ..\\test.cmd"));
+        Assert.False(VerificationCommandPolicy.IsAllowed("cmd /c .\\other.cmd"));
+    }
+
+    [Fact]
+    public void DesktopVerificationSelector_DefaultsCSharpScriptsToExplicitWorkspacePath()
+    {
+        var plans = DesktopVerificationSelector.SelectPlans(
+            [
+                new FileChangeRecord
+                {
+                    Path = "C:\\repo\\src\\App\\Program.cs",
+                    RelativePath = "src/App/Program.cs"
+                }
+            ],
+            executedCommands: []);
+
+        Assert.Contains(plans, plan => plan.Command == "cmd /c .\\build.cmd");
+        Assert.Contains(plans, plan => plan.Command == "cmd /c .\\test.cmd");
+        Assert.All(plans, plan => Assert.True(VerificationCommandPolicy.IsAllowed(plan.Command)));
+    }
+
+    [Fact]
+    public async Task WorkspaceAnalysisAndProjectMemory_DetectScriptsWithExplicitWorkspacePath()
+    {
+        var root = CreateTempDirectory();
+        File.WriteAllText(Path.Combine(root, "build.cmd"), "@echo off\r\n");
+        File.WriteAllText(Path.Combine(root, "test.cmd"), "@echo off\r\n");
+
+        var analysis = await new WorkspaceAnalysisService().AnalyzeAsync(root, CancellationToken.None);
+        var memory = await new ProjectMemoryService().LoadOrDiscoverAsync(root, CancellationToken.None);
+
+        Assert.Contains("cmd /c .\\build.cmd", analysis.VerificationCommands);
+        Assert.Contains("cmd /c .\\test.cmd", analysis.VerificationCommands);
+        Assert.Contains("cmd /c .\\build.cmd", memory.VerificationCommands);
+        Assert.Contains("cmd /c .\\test.cmd", memory.VerificationCommands);
+        Assert.DoesNotContain("cmd /c test.cmd", memory.VerificationCommands);
     }
 
     [Fact]
@@ -11133,7 +11180,7 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
     {
         Name = "test scaffold",
         Files = ["test.cmd"],
-        VerificationCommands = ["cmd /c test.cmd"]
+        VerificationCommands = ["cmd /c .\\test.cmd"]
     };
 
     private static ProjectScaffoldPlanRecord RegisterScaffoldPlan(

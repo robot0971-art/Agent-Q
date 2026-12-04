@@ -75,13 +75,13 @@ public static class DesktopVerificationSelector
                 new AgentVerificationPlan
                 {
                     Title = "Suggested verification",
-                    Command = string.IsNullOrWhiteSpace(buildCommand) ? "cmd /c build.cmd" : buildCommand,
+                    Command = string.IsNullOrWhiteSpace(buildCommand) ? "cmd /c .\\build.cmd" : buildCommand,
                     Reason = "C# source or project files changed."
                 },
                 new AgentVerificationPlan
                 {
                     Title = "Suggested verification",
-                    Command = string.IsNullOrWhiteSpace(testCommand) ? "cmd /c test.cmd" : testCommand,
+                    Command = string.IsNullOrWhiteSpace(testCommand) ? "cmd /c .\\test.cmd" : testCommand,
                     Reason = "C# behavior may have changed; run the non-integration test suite."
                 }
             ];

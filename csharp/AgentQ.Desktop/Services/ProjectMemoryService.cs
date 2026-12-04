@@ -410,9 +410,9 @@ public sealed class ProjectMemoryService
     {
         var memory = new ProjectMemory { WorkspaceRoot = root };
 
-        AddIfExists(memory.VerificationCommands, root, "build.desktop.cmd", "cmd /c build.desktop.cmd");
-        AddIfExists(memory.VerificationCommands, root, "build.cmd", "cmd /c build.cmd");
-        AddIfExists(memory.VerificationCommands, root, "test.cmd", "cmd /c test.cmd");
+        AddIfExists(memory.VerificationCommands, root, "build.desktop.cmd", "cmd /c .\\build.desktop.cmd");
+        AddIfExists(memory.VerificationCommands, root, "build.cmd", "cmd /c .\\build.cmd");
+        AddIfExists(memory.VerificationCommands, root, "test.cmd", "cmd /c .\\test.cmd");
 
         ApplyLocalConfig(root, memory);
 
