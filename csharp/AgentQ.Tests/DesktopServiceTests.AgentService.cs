@@ -17,6 +17,46 @@ namespace AgentQ.Tests;
 public sealed partial class DesktopServiceTests
 {
     [Fact]
+    public void DesktopAgentService_TaskDecompositionStepAgentsShareParentServices()
+    {
+        using var httpClientFactory = new SequentialStubHttpClientFactory();
+        var workspaceAnalysisService = new WorkspaceAnalysisService();
+        var localServerService = new DesktopLocalServerService(httpClientFactory);
+        var systemSkillService = new SystemSkillService();
+        var diagnosticsService = new DesktopDiagnosticsService();
+        var webSearchTool = new FakeWebSearchTool();
+        var parent = new DesktopAgentService(
+            httpClientFactory,
+            new LinkContentFetcher(httpClientFactory),
+            new ProjectMemoryService(workspaceAnalysisService),
+            new WorkspaceIndexer(),
+            new EmbeddingIndexStore(),
+            new DesktopEmbeddingClientFactory(),
+            new FileMutationSnapshotService(),
+            new ToolReplayService(),
+            new WorkspaceSymbolIndexService(),
+            workspaceAnalysisService,
+            localServerService,
+            systemSkillService,
+            diagnosticsService,
+            webSearchTool);
+
+        const BindingFlags flags = BindingFlags.NonPublic | BindingFlags.Instance;
+        var taskExecutor = Assert.IsType<TaskExecutor>(typeof(DesktopAgentService).GetField("_taskExecutor", flags)?.GetValue(parent));
+        var createStepAgent = typeof(TaskExecutor).GetMethod("CreateStepAgent", flags);
+        Assert.NotNull(createStepAgent);
+        var stepAgent = Assert.IsType<DesktopAgentService>(createStepAgent.Invoke(taskExecutor, null));
+
+        Assert.NotSame(parent, stepAgent);
+        object? StepField(string name) => typeof(DesktopAgentService).GetField(name, flags)?.GetValue(stepAgent);
+        Assert.Same(localServerService, StepField("_localServerService"));
+        Assert.Same(systemSkillService, StepField("_systemSkillService"));
+        Assert.Same(diagnosticsService, StepField("_diagnosticsService"));
+        Assert.Same(webSearchTool, StepField("_webSearchTool"));
+        Assert.Same(workspaceAnalysisService, StepField("_workspaceAnalysisService"));
+    }
+
+    [Fact]
     public void DesktopAgentService_SystemPrompt_PrioritizesSymbolSearchForCodeNavigation()
     {
         var field = typeof(DesktopAgentService).GetField("SystemPrompt", BindingFlags.NonPublic | BindingFlags.Static);

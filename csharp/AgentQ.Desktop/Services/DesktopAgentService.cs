@@ -119,7 +119,11 @@ public sealed class DesktopAgentService : IDesktopLlmProviderFactory
             fileMutationSnapshotService,
             toolReplayService,
             symbolIndexService,
-            workspaceAnalysisService);
+            workspaceAnalysisService,
+            _localServerService,
+            _systemSkillService,
+            _diagnosticsService,
+            _webSearchTool);
     }
 
     public async Task<string> SendAsync(

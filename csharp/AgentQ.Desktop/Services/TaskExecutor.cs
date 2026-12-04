@@ -38,6 +38,10 @@ public sealed class TaskExecutor
     private readonly ToolReplayService _toolReplayService;
     private readonly WorkspaceSymbolIndexService _symbolIndexService;
     private readonly WorkspaceAnalysisService _workspaceAnalysisService;
+    private readonly DesktopLocalServerService? _localServerService;
+    private readonly SystemSkillService? _systemSkillService;
+    private readonly DesktopDiagnosticsService? _diagnosticsService;
+    private readonly ITool? _webSearchTool;
     private readonly TaskContextSelector _contextSelector = new();
 
     public TaskExecutor(
@@ -50,8 +54,16 @@ public sealed class TaskExecutor
         FileMutationSnapshotService fileMutationSnapshotService,
         ToolReplayService toolReplayService,
         WorkspaceSymbolIndexService symbolIndexService,
-        WorkspaceAnalysisService workspaceAnalysisService)
+        WorkspaceAnalysisService workspaceAnalysisService,
+        DesktopLocalServerService? localServerService = null,
+        SystemSkillService? systemSkillService = null,
+        DesktopDiagnosticsService? diagnosticsService = null,
+        ITool? webSearchTool = null)
     {
+        _localServerService = localServerService;
+        _systemSkillService = systemSkillService;
+        _diagnosticsService = diagnosticsService;
+        _webSearchTool = webSearchTool;
         _httpClientFactory = httpClientFactory;
         _linkContentFetcher = linkContentFetcher;
         _projectMemoryService = projectMemoryService;
@@ -93,18 +105,7 @@ public sealed class TaskExecutor
                 workspaceRoot,
                 ct);
 
-            // Create a new DesktopAgentService for an independent session
-            var agent = new DesktopAgentService(
-                _httpClientFactory,
-                _linkContentFetcher,
-                _projectMemoryService,
-                _workspaceIndexer,
-                _embeddingIndexStore,
-                _embeddingClientFactory,
-                _fileMutationSnapshotService,
-                _toolReplayService,
-                _symbolIndexService,
-                _workspaceAnalysisService);
+            var agent = CreateStepAgent();
 
             var userPrompt = $"""
 Please perform this specific task:
@@ -163,5 +164,27 @@ Verification Command to run if applicable: {step.VerificationCommand}
         }
 
         return result;
+    }
+
+    // Each step runs in its own DesktopAgentService (separate message history) but
+    // shares the parent's services, so diagnostics use one write lock and tests can
+    // substitute the same fakes for the step agents.
+    private DesktopAgentService CreateStepAgent()
+    {
+        return new DesktopAgentService(
+            _httpClientFactory,
+            _linkContentFetcher,
+            _projectMemoryService,
+            _workspaceIndexer,
+            _embeddingIndexStore,
+            _embeddingClientFactory,
+            _fileMutationSnapshotService,
+            _toolReplayService,
+            _symbolIndexService,
+            _workspaceAnalysisService,
+            _localServerService,
+            _systemSkillService,
+            _diagnosticsService,
+            _webSearchTool);
     }
 }
