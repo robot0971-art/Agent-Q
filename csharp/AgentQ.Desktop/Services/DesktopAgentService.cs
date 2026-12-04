@@ -11,7 +11,7 @@ using AgentQ.Tools;
 
 namespace AgentQ.Desktop.Services;
 
-public sealed class DesktopAgentService : IDesktopLlmProviderFactory
+public sealed partial class DesktopAgentService : IDesktopLlmProviderFactory
 {
     private const string SystemPrompt =
         """
@@ -360,149 +360,55 @@ public sealed class DesktopAgentService : IDesktopLlmProviderFactory
         var sessionMemoryDeflectionRetryUsed = false;
 
         var desktopPrimaryExecutionEnabled = !HasConfiguredProviderEndpoint(config);
-        var shouldExecuteLocalServerDirectly = desktopPrimaryExecutionEnabled &&
-            taskContract.IsActionable &&
-            ShouldExecuteLocalServerDirectly(taskContract, workMode);
-        RecordDiagnostic(
-            "local_server_direct_decision",
-            effectiveWorkspaceRoot,
+        var localServerOutput = await TryRunLocalServerPrimaryAsync(
             config,
-            $"shouldExecute={shouldExecuteLocalServerDirectly}; desktopPrimaryExecutionEnabled={desktopPrimaryExecutionEnabled}; intent={turnIntent.Type}; concrete={turnIntent.IsConcreteEnough}; taskContract={taskContract.Intent}; actionable={taskContract.IsActionable}; workMode={workMode}");
-        if (shouldExecuteLocalServerDirectly)
+            userText,
+            effectiveWorkspaceRoot,
+            workMode,
+            turnIntent,
+            taskContract,
+            desktopPrimaryExecutionEnabled,
+            enforcer,
+            toolCallbacks,
+            onDelta,
+            builder,
+            fileChanges,
+            executedCommands,
+            replayEntries,
+            executedToolCount,
+            touchedLessons.Count,
+            turnTraceId,
+            ct);
+        if (localServerOutput != null)
         {
-            toolCallbacks?.OnRunStep?.Invoke(
-                AgentRunState.Planning,
-                "Local server mode",
-                "AgentQ Desktop will manage the local development server directly from the task contract.");
-            var localServerSummary = string.Empty;
-            var localServerSucceeded = false;
-            if (taskContract.Intent == TaskContractIntent.StopLocalServer)
-            {
-                var stopResult = await _localServerService.StopAsync(
-                    effectiveWorkspaceRoot,
-                    enforcer,
-                    toolCallbacks,
-                    ct);
-                localServerSucceeded = stopResult.Succeeded;
-                localServerSummary = BuildLocalServerStopSummary(stopResult);
-                toolCallbacks?.OnLocalServerChanged?.Invoke(new DesktopLocalServerState(
-                    IsRunning: false,
-                    Url: stopResult.Url,
-                    Command: string.Empty,
-                    ProcessId: stopResult.ProcessId,
-                    ReusedExisting: false,
-                    Message: stopResult.Message));
-            }
-            else
-            {
-                var localServerResult = await _localServerService.StartAsync(
-                    effectiveWorkspaceRoot,
-                    enforcer,
-                    toolCallbacks,
-                    ct);
-                if (!string.IsNullOrWhiteSpace(localServerResult.Command))
-                {
-                    executedCommands.Add(localServerResult.Command);
-                }
-
-                localServerSucceeded = localServerResult.Succeeded;
-                localServerSummary = BuildLocalServerSummary(localServerResult);
-                toolCallbacks?.OnLocalServerChanged?.Invoke(new DesktopLocalServerState(
-                    IsRunning: localServerResult.Succeeded,
-                    Url: localServerResult.Url,
-                    Command: localServerResult.Command,
-                    ProcessId: localServerResult.ProcessId,
-                    ReusedExisting: localServerResult.ReusedExisting,
-                    Message: localServerResult.Message));
-            }
-
-            builder.Clear();
-            builder.Append(localServerSummary);
-            onDelta?.Invoke(localServerSummary);
-            _messages.Add(ChatMessage.AssistantText(localServerSummary));
-            if (localServerSucceeded)
-            {
-                await _executionLessonMemoryService.RecordContractSuccessAsync(effectiveWorkspaceRoot, taskContract, ct);
-            }
-            else
-            {
-                await _executionLessonMemoryService.RecordContractFailureAsync(effectiveWorkspaceRoot, taskContract, userText, localServerSummary, ct);
-            }
-
-            ReportConfidence(
-                builder.ToString(),
-                executedToolCount,
-                fileChanges,
-                executedCommands,
-                [],
-                touchedLessons.Count,
-                replayEntries,
-                toolCallbacks);
-            RecordDiagnostic(
-                "turn_completed",
-                effectiveWorkspaceRoot,
-                config,
-                $"trace={turnTraceId}; path=local_server_direct; succeeded={localServerSucceeded}; outputPreview=\"{DesktopPromptBuilder.Truncate(builder.ToString().ReplaceLineEndings(" "), 900)}\"; executedCommands={executedCommands.Count}; fileChanges={fileChanges.Count}; replayEntries={replayEntries.Count}");
-            await SaveReplayAsync(effectiveWorkspaceRoot, config, userText, replayEntries, toolCallbacks, ct);
-            return builder.ToString();
+            return localServerOutput;
         }
 
-        var shouldExecuteSafeScaffoldDirectly = desktopPrimaryExecutionEnabled &&
-            turnIntent.AllowsDeterministicExecution &&
-            ShouldExecuteSafeScaffoldDirectly(projectScaffoldPlan, workMode);
-        RecordDiagnostic(
-            "safe_scaffold_direct_decision",
-            effectiveWorkspaceRoot,
+        var safeScaffoldOutput = await TryRunSafeScaffoldPrimaryAsync(
             config,
-            $"trace={turnTraceId}; shouldExecute={shouldExecuteSafeScaffoldDirectly}; desktopPrimaryExecutionEnabled={desktopPrimaryExecutionEnabled}; intent={turnIntent.Type}; concrete={turnIntent.IsConcreteEnough}; greenfield={projectScaffoldPlan.IsGreenfieldRequest}; canProceed={projectScaffoldPlan.CanProceed}; planId={SafeValue(projectScaffoldPlan.PlanId)}; planHashPresent={!string.IsNullOrWhiteSpace(projectScaffoldPlan.PlanHash)}; workMode={workMode}");
-        if (shouldExecuteSafeScaffoldDirectly)
+            userText,
+            effectiveWorkspaceRoot,
+            workMode,
+            turnIntent,
+            projectScaffoldPlan,
+            projectMemory,
+            desktopPrimaryExecutionEnabled,
+            toolRegistry,
+            enforcer,
+            toolCallbacks,
+            onDelta,
+            builder,
+            fileChanges,
+            executedCommands,
+            replayEntries,
+            editFailureTracker,
+            executedToolCount,
+            touchedLessons.Count,
+            turnTraceId,
+            ct);
+        if (safeScaffoldOutput != null)
         {
-            toolCallbacks?.OnRunStep?.Invoke(
-                AgentRunState.Planning,
-                "Safe scaffold mode",
-                "Approved scaffold creation will be executed by AgentQ Desktop instead of relying on the model to call scaffold tools.");
-            var scaffoldSummary = await ExecutePreparedProjectScaffoldPrimaryAsync(
-                projectScaffoldPlan,
-                toolRegistry,
-                enforcer,
-                toolCallbacks,
-                effectiveWorkspaceRoot,
-                workMode,
-                fileChanges,
-                executedCommands,
-                replayEntries,
-                editFailureTracker,
-                ct);
-            RecordDiagnostic(
-                "safe_scaffold_primary_result",
-                effectiveWorkspaceRoot,
-                config,
-                $"trace={turnTraceId}; summary=\"{DesktopPromptBuilder.Truncate(scaffoldSummary.ReplaceLineEndings(" "), 600)}\"; fileChanges={fileChanges.Count}; executedCommands={executedCommands.Count}; replayEntries={replayEntries.Count}");
-            builder.Clear();
-            builder.Append(scaffoldSummary);
-            onDelta?.Invoke(scaffoldSummary);
-            _messages.Add(ChatMessage.AssistantText(scaffoldSummary));
-            var verificationPlans = ReportVerificationPlans(fileChanges, executedCommands, projectMemory, toolCallbacks);
-            ReportConfidence(
-                builder.ToString(),
-                executedToolCount,
-                fileChanges,
-                executedCommands,
-                verificationPlans,
-                touchedLessons.Count,
-                replayEntries,
-                toolCallbacks);
-            toolCallbacks?.OnRunStep?.Invoke(
-                AgentRunState.Done,
-                "Run complete",
-                "Safe scaffold mode finished after deterministic project creation.");
-            RecordDiagnostic(
-                "turn_completed",
-                effectiveWorkspaceRoot,
-                config,
-                $"trace={turnTraceId}; path=safe_scaffold_direct; outputPreview=\"{DesktopPromptBuilder.Truncate(builder.ToString().ReplaceLineEndings(" "), 900)}\"; executedCommands={executedCommands.Count}; fileChanges={fileChanges.Count}; replayEntries={replayEntries.Count}");
-            await SaveReplayAsync(effectiveWorkspaceRoot, config, userText, replayEntries, toolCallbacks, ct);
-            return builder.ToString();
+            return safeScaffoldOutput;
         }
 
         var provider = CreateProvider(config, toolCallbacks);
