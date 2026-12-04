@@ -213,16 +213,16 @@ public sealed class DesktopProjectScaffoldVerifyTool(
         ProjectScaffoldPlanModel plan,
         string command,
         VerificationFailureAnalysis analysis) => new
-    {
-        goal = $"Repair failed project scaffold verification: {plan.Name}",
-        summary = analysis.Summary,
-        failureKind = analysis.Kind.ToString(),
-        suggestedNextStep = analysis.SuggestedNextStep,
-        evidence = analysis.Evidence,
-        verificationCommands = plan.VerificationCommands,
-        failedCommand = command,
-        risks = new[] { "Keep repairs scoped to files created by the approved project scaffold plan." }
-    };
+        {
+            goal = $"Repair failed project scaffold verification: {plan.Name}",
+            summary = analysis.Summary,
+            failureKind = analysis.Kind.ToString(),
+            suggestedNextStep = analysis.SuggestedNextStep,
+            evidence = analysis.Evidence,
+            verificationCommands = plan.VerificationCommands,
+            failedCommand = command,
+            risks = new[] { "Keep repairs scoped to files created by the approved project scaffold plan." }
+        };
 
     private static bool TryGetObject<T>(Dictionary<string, object?> input, string key, out T value)
         where T : class

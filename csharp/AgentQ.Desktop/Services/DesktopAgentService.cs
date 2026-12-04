@@ -108,7 +108,7 @@ public sealed partial class DesktopAgentService : IDesktopLlmProviderFactory
         _localServerService = localServerService ?? new DesktopLocalServerService(httpClientFactory);
         _diagnosticsService = diagnosticsService ?? new DesktopDiagnosticsService();
         _webSearchTool = webSearchTool;
-        
+
         _taskExecutor = new TaskExecutor(
             httpClientFactory,
             linkContentFetcher,
@@ -166,7 +166,7 @@ public sealed partial class DesktopAgentService : IDesktopLlmProviderFactory
             toolCallbacks?.OnRunStep?.Invoke(AgentRunState.Planning, "Decomposing task", "Task classified as complex. Splitting into steps...");
             var workspaceAnalysis = await _workspaceAnalysisService.AnalyzeAsync(effectiveWorkspaceRoot, ct);
             var plan = await _taskDecomposer.DecomposeAsync(userText, workspaceAnalysis, decompositionProvider, config, ct);
-            
+
             var runResult = await _taskExecutor.ExecuteAsync(
                 plan,
                 config,
@@ -259,7 +259,7 @@ public sealed partial class DesktopAgentService : IDesktopLlmProviderFactory
             }
 
             toolCallbacks?.OnRunStep?.Invoke(AgentRunState.Generating, $"Model turn {step}", "Waiting for assistant output or tool calls.");
-            
+
             // Compact the conversation to avoid blowing context window on long runs
             var compactedList = _compactor.Compact(_messages, maxEstimatedTokens: 80_000);
             _messages.Clear();

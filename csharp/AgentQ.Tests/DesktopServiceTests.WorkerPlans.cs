@@ -1,4 +1,4 @@
-﻿using AgentQ.Desktop.Services;
+using AgentQ.Desktop.Services;
 using AgentQ.Desktop.ViewModels;
 using AgentQ.Core.Models;
 using AgentQ.Core.Providers;

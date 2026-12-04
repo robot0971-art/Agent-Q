@@ -50,7 +50,7 @@ public sealed class DesktopConversationCompactorTests
 
         Assert.Equal(7, result.Count);
         Assert.Equal(ChatRole.System, result[0].Role);
-        
+
         // Compacted messages
         Assert.True(result[1].IsCompacted);
         Assert.True(result[2].IsCompacted);
@@ -84,7 +84,7 @@ public sealed class DesktopConversationCompactorTests
         var result = compactor.Compact(messages, maxEstimatedTokens: 5, keepRecentTurns: 4);
 
         Assert.Equal(7, result.Count);
-        
+
         // Verify tool use is summarized
         var compactedToolUse = result[1];
         Assert.True(compactedToolUse.IsCompacted);

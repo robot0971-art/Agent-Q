@@ -109,10 +109,10 @@ public static class DesktopTaskComplexityEstimator
     public static TaskComplexity EstimateComplexity(string userText)
     {
         var text = userText.ToLowerInvariant();
-        
+
         // Complex signals: references to multiple features, files, or multi-step requests
-        var isComplex = text.Contains("and", StringComparison.OrdinalIgnoreCase) && 
-                        (text.Contains("then", StringComparison.OrdinalIgnoreCase) || 
+        var isComplex = text.Contains("and", StringComparison.OrdinalIgnoreCase) &&
+                        (text.Contains("then", StringComparison.OrdinalIgnoreCase) ||
                          text.Contains("finally", StringComparison.OrdinalIgnoreCase)) ||
                         text.Contains("multiple", StringComparison.OrdinalIgnoreCase) ||
                         text.Contains("refactor everything", StringComparison.OrdinalIgnoreCase) ||
@@ -124,9 +124,9 @@ public static class DesktopTaskComplexityEstimator
             return TaskComplexity.Complex;
         }
 
-        var isModerate = text.Contains("add", StringComparison.OrdinalIgnoreCase) || 
-                         text.Contains("implement", StringComparison.OrdinalIgnoreCase) || 
-                         text.Contains("refactor", StringComparison.OrdinalIgnoreCase) || 
+        var isModerate = text.Contains("add", StringComparison.OrdinalIgnoreCase) ||
+                         text.Contains("implement", StringComparison.OrdinalIgnoreCase) ||
+                         text.Contains("refactor", StringComparison.OrdinalIgnoreCase) ||
                          text.Contains("fix", StringComparison.OrdinalIgnoreCase);
 
         if (isModerate)

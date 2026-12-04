@@ -40,7 +40,7 @@ public sealed class ConversationCompactor
         compactedMessages.AddRange(systemMessages);
 
         var nonSystemMessages = messages.Where(m => m.Role != ChatRole.System).ToList();
-        
+
         // Let's determine how many turns we have. Each turn might consist of multiple messages (e.g. User and Assistant, or Tool uses).
         // For simplicity, we can just keep the last N messages of non-system messages.
         var keepCount = Math.Min(nonSystemMessages.Count, keepRecentTurns);
@@ -171,8 +171,8 @@ public sealed class ConversationCompactor
                 if (resultLength > 0 && content.ToolResult != null)
                 {
                     var lines = content.ToolResult.Split('\n');
-                    snippet = lines.Length > 3 
-                        ? string.Join("\n", lines.Take(3)) + "\n..." 
+                    snippet = lines.Length > 3
+                        ? string.Join("\n", lines.Take(3)) + "\n..."
                         : content.ToolResult;
                     if (snippet.Length > 300)
                     {

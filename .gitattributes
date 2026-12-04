@@ -1,2 +1,9 @@
-# Auto detect text files and perform LF normalization
-* text=auto
+# Auto detect text files and perform LF normalization.
+# Check out text files with LF on every platform so the .editorconfig
+# end_of_line=lf rule and `dotnet format --verify-no-changes` agree,
+# regardless of the machine core.autocrlf setting.
+* text=auto eol=lf
+
+# Windows batch files keep CRLF; cmd.exe can mis-handle labels in LF-only files.
+*.cmd text eol=crlf
+*.bat text eol=crlf

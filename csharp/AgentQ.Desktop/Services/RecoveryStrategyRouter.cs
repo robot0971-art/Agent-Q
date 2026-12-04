@@ -6,12 +6,12 @@ namespace AgentQ.Desktop.Services;
 
 public enum RecoveryStrategyKind
 {
-    PatchCompileError,      
-    FixTestAssertion,       
-    ResolveTypeChain,       
-    FixMissingDependency,   
-    AdjustEnvironment,      
-    FallbackToManual        
+    PatchCompileError,
+    FixTestAssertion,
+    ResolveTypeChain,
+    FixMissingDependency,
+    AdjustEnvironment,
+    FallbackToManual
 }
 
 public sealed class RecoveryStrategy

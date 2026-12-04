@@ -22,7 +22,7 @@ public sealed class TaskStep
 {
     public int Order { get; set; }
     public string Description { get; set; } = string.Empty;
-    
+
     [JsonConverter(typeof(JsonStringEnumConverter))]
     public TaskStepKind Kind { get; set; }
     public List<string> RelevantFiles { get; set; } = [];
