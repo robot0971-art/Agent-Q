@@ -979,139 +979,6 @@ public sealed partial class DesktopAgentService : IDesktopLlmProviderFactory
         _messages.Clear();
     }
 
-    public static bool ShouldRetryManualFallback(
-        string assistantText,
-        int executedToolCount,
-        IReadOnlyList<FileChangeRecord> fileChanges,
-        AgentWorkMode workMode)
-    {
-        if (workMode == AgentWorkMode.Readonly ||
-            executedToolCount > 0 ||
-            fileChanges.Count > 0 ||
-            string.IsNullOrWhiteSpace(assistantText))
-        {
-            return false;
-        }
-
-        var lower = assistantText.ToLowerInvariant();
-        var manualInstruction =
-            lower.Contains("copy and paste", StringComparison.Ordinal) ||
-            lower.Contains("paste this", StringComparison.Ordinal) ||
-            lower.Contains("replace with", StringComparison.Ordinal) ||
-            lower.Contains("\uBCF5\uC0AC", StringComparison.Ordinal) ||
-            lower.Contains("\uBD99\uC5EC\uB123", StringComparison.Ordinal) ||
-            lower.Contains("\uC544\uB798\uCC98\uB7FC \uC218\uC815", StringComparison.Ordinal) ||
-            lower.Contains("\uB2E4\uC74C\uCC98\uB7FC \uC218\uC815", StringComparison.Ordinal);
-        var codeHeavy = lower.Contains("```", StringComparison.Ordinal) ||
-            lower.Contains("```diff", StringComparison.Ordinal) ||
-            lower.Contains("```csharp", StringComparison.Ordinal) ||
-            lower.Contains("```cs", StringComparison.Ordinal);
-
-        return manualInstruction && codeHeavy;
-    }
-
-    public static bool ShouldRetrySessionMemoryDeflection(
-        string userText,
-        string assistantText,
-        TurnIntentType turnIntentType)
-    {
-        if (turnIntentType != TurnIntentType.Conversation ||
-            string.IsNullOrWhiteSpace(userText) ||
-            string.IsNullOrWhiteSpace(assistantText) ||
-            (UserAskedAboutSessionOrMemory(userText) && !UserIsChallengingCurrentVisibleContext(userText)))
-        {
-            return false;
-        }
-
-        return LooksLikeSessionMemoryDeflection(assistantText);
-    }
-
-    private static bool UserAskedAboutSessionOrMemory(string userText)
-    {
-        var lower = userText.ToLowerInvariant();
-        return ContainsAny(
-            lower,
-            "memory",
-            "remember",
-            "session",
-            "previous conversation",
-            "chat history",
-            "\uAE30\uC5B5",
-            "\uC138\uC158",
-            "\uC774\uC804 \uB300\uD654",
-            "\uB300\uD654 \uAE30\uB85D",
-            "\uB2E4\uB978 \uCC3D");
-    }
-
-    private static bool UserIsChallengingCurrentVisibleContext(string userText)
-    {
-        var lower = userText.ToLowerInvariant();
-        var referencesCurrentThread = ContainsAny(
-            lower,
-            "\uC704\uC5D0\uC11C",
-            "\uC704\uC5D0",
-            "\uC55E\uC5D0\uC11C",
-            "\uC55E\uC11C",
-            "\uBC29\uAE08",
-            "\uC704\uC758",
-            "\uC774 \uB300\uD654",
-            "\uC774\uB300\uD654",
-            "above",
-            "earlier in this chat",
-            "this chat");
-        var referencesPriorContent = ContainsAny(
-            lower,
-            "\uC598\uAE30",
-            "\uB9D0\uD588",
-            "\uB9D0\uD55C",
-            "\uD504\uB85C\uC81D\uD2B8",
-            "\uB0B4\uC6A9",
-            "\uC8FC\uC81C",
-            "\uBB38\uB9E5",
-            "\uAE30\uC220\uC2A4\uD0DD",
-            "\uC2A4\uD0DD",
-            "project",
-            "context",
-            "stack");
-
-        return referencesCurrentThread && referencesPriorContent;
-    }
-
-    private static bool LooksLikeSessionMemoryDeflection(string assistantText)
-    {
-        var lower = assistantText.ToLowerInvariant();
-        return ContainsAny(
-            lower,
-            "cannot remember previous",
-            "can't remember previous",
-            "lack previous conversation",
-            "previous conversation",
-            "new session",
-            "other window",
-            "missing context",
-            "recover context",
-            "\uC774\uC804 \uC138\uC158",
-            "\uC774\uC804\uC138\uC158",
-            "\uC774\uC804 \uB300\uD654",
-            "\uC774\uC804\uB300\uD654",
-            "\uC774 \uB300\uD654\uC5D0\uC11C",
-            "\uC774\uB300\uD654\uC5D0\uC11C",
-            "\uCCAB \uBC88\uC9F8 \uBA54\uC2DC\uC9C0",
-            "\uCCAB\uBC88\uC9F8 \uBA54\uC2DC\uC9C0",
-            "\uCCAB \uBA54\uC2DC\uC9C0",
-            "\uCCAB\uBA54\uC2DC\uC9C0",
-            "\uCC98\uC74C \uBC1B\uC740 \uBA54\uC2DC\uC9C0",
-            "\uCC98\uC74C\uBC1B\uC740 \uBA54\uC2DC\uC9C0",
-            "\uB2E4\uB978 \uCC3D",
-            "\uB2E4\uB978\uCC3D",
-            "\uBCF4\uC774\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4",
-            "\uBCF4\uC774\uC9C0\uC54A\uC2B5\uB2C8\uB2E4",
-            "\uB9D0\uC500\uB4DC\uB9B0 \uB0B4\uC6A9\uC740 \uC5C6",
-            "\uB530\uB85C \uB9D0\uC500\uB4DC\uB9B0 \uB0B4\uC6A9\uC740 \uC5C6",
-            "\uB354 \uB9E5\uB77D",
-            "\uB9E5\uB77D\uC744 \uC54C\uB824");
-    }
-
     public static bool ShouldReplaceIrrelevantFinalAfterChanges(
         string assistantText,
         IReadOnlyList<FileChangeRecord> fileChanges,
@@ -1318,89 +1185,6 @@ public sealed partial class DesktopAgentService : IDesktopLlmProviderFactory
         return true;
     }
 
-    public static bool ShouldRetryGenericGreetingFallback(
-        string userText,
-        string assistantText,
-        int executedToolCount,
-        IReadOnlyList<FileChangeRecord> fileChanges,
-        AgentWorkMode workMode,
-        DesktopTaskKind taskKind)
-    {
-        if (workMode == AgentWorkMode.Readonly ||
-            fileChanges.Count > 0 ||
-            string.IsNullOrWhiteSpace(userText) ||
-            string.IsNullOrWhiteSpace(assistantText) ||
-            !IsActionableCodingTask(taskKind))
-        {
-            return false;
-        }
-
-        var assistantLower = assistantText.ToLowerInvariant();
-        if (executedToolCount == 0 && EndsWithGenericGreeting(assistantLower))
-        {
-            return true;
-        }
-
-        if (!UserAskedForWorkspaceWork(userText))
-        {
-            return false;
-        }
-
-        return ContainsAny(
-                   assistantLower,
-                   "hello! what can i help",
-                   "how can i help",
-                   "what would you like me to",
-                   "what feature would you like",
-                   "which feature would you like",
-                   "please tell me what feature",
-                   "tell me the specific feature",
-                   "no request was provided",
-                   "\uC548\uB155\uD558\uC138\uC694! \uBB34\uC5C7\uC744 \uB3C4\uC640",
-                   "\uBB34\uC5C7\uC744 \uB3C4\uC640\uB4DC\uB9B4\uAE4C\uC694",
-                   "\uC5B4\uB5A4 \uAE30\uB2A5\uC744 \uAD6C\uD604\uD558\uACE0 \uC2F6",
-                   "\uC5B4\uB5A4 \uAE30\uB2A5\uC744 \uC6D0\uD558",
-                   "\uAD6C\uCCB4\uC801\uC73C\uB85C \uC5B4\uB5A4 \uAE30\uB2A5",
-                   "\uC6D0\uD558\uC2DC\uB294 \uC791\uC5C5\uC744 \uC54C\uB824",
-                   "\uC694\uCCAD\uD558\uC2E0 \uB0B4\uC6A9\uC774 \uC5C6\uC5B4",
-                   "\uC5B4\uB5A4 \uC791\uC5C5\uC744 \uB3C4\uC640",
-                   "\uC5B4\uB5A4 \uC791\uC5C5\uC744 \uC6D0\uD558",
-                   "\uC800\uB294 kimi",
-                   "\uC800\uB294 moonshot",
-                   "\uC800\uB294 openai",
-                   "\uC81C \uC2DC\uC2A4\uD15C \uD504\uB86C\uD504\uD2B8",
-                   "\uC2DC\uC2A4\uD15C \uD504\uB86C\uD504\uD2B8\uB294",
-                   "\uD2B9\uC815 \uBAA8\uB378 \uC81C\uACF5\uC790\uAC00 \uC544\uB2C8\uB77C",
-                   "\uC81C\uAC00 \uAC00\uC9C4 \uD234 \uBAA9\uB85D",
-                   "\uD234 \uBAA9\uB85D",
-                   "\uD30C\uC77C \uC77D\uAE30",
-                   "\uD30C\uC77C \uC4F0\uAE30",
-                   "\uD30C\uC77C \uD3B8\uC9D1",
-                   "i am not kimi",
-                   "i am not openai",
-                   "my system prompt",
-                   "system prompt is",
-                   "tool list",
-                   "available tools",
-                   "read_file",
-                   "write_file",
-                   "grep_search") &&
-            !LooksLikeWorkspaceActionSummary(assistantLower);
-    }
-
-    public static bool ShouldRetryConversationGenericGreetingFallback(
-        string userText,
-        string assistantText)
-    {
-        if (string.IsNullOrWhiteSpace(userText) ||
-            string.IsNullOrWhiteSpace(assistantText))
-        {
-            return false;
-        }
-
-        return EndsWithGenericGreeting(assistantText.ToLowerInvariant());
-    }
-
     private static bool EndsWithGenericGreeting(string assistantLower)
     {
         var normalized = assistantLower.Trim();
@@ -1501,11 +1285,6 @@ public sealed partial class DesktopAgentService : IDesktopLlmProviderFactory
             "Your previous answer reset into a generic greeting or asked what to do after the user already gave a coding task. " +
             "Do not describe your system prompt, identity, or tool inventory. Continue the requested task now: call list_directory first if you need folder structure or empty-workspace evidence, then inspect relevant files with read_file/search tools, honor the latest explicit user constraints such as JavaScript over TypeScript, make the smallest useful edit, then verify.";
     }
-
-    public static string BuildConversationRetryInstruction() =>
-        "Your previous answer reset into a generic greeting instead of answering the user. " +
-        "Answer the latest Korean user question directly in Korean with practical advice, tradeoffs, and a suggested next step. " +
-        "You may use safe read/search tools if workspace evidence would improve the answer, but do not mutate files or run commands unless the user explicitly asked for execution.";
 
     public static string BuildNoToolCompletionMessage(
         ProjectScaffoldPlanningResult projectScaffoldPlan,
@@ -1981,9 +1760,6 @@ public sealed partial class DesktopAgentService : IDesktopLlmProviderFactory
             "\uAD6C\uD604\uD558\uACA0\uC2B5\uB2C8\uB2E4",
             "\uC9C4\uD589\uD558\uACA0\uC2B5\uB2C8\uB2E4");
     }
-
-    public static bool ShouldRetryEmptyResponse(string assistantText, int toolUseCount) =>
-        toolUseCount == 0 && string.IsNullOrWhiteSpace(assistantText);
 
     private async Task<string> ExecutePreparedProjectScaffoldPrimaryAsync(
         ProjectScaffoldPlanningResult projectScaffoldPlan,

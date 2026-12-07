@@ -92,51 +92,6 @@ public sealed partial class DesktopServiceTests
     }
 
     [Fact]
-    public void DesktopAgentService_RetriesManualFallbackBeforeWorkspaceActions()
-    {
-        var shouldRetry = DesktopAgentService.ShouldRetryManualFallback(
-            "\uC544\uB798\uCC98\uB7FC \uC218\uC815\uD558\uC138\uC694.\n```csharp\nDeliberateAgentQCompileBreak();\n```",
-            executedToolCount: 0,
-            fileChanges: [],
-            AgentWorkMode.Coding);
-
-        Assert.True(shouldRetry);
-    }
-
-    [Fact]
-    public void DesktopAgentService_RetriesSessionMemoryDeflectionForConsultationQuestion()
-    {
-        var shouldRetry = DesktopAgentService.ShouldRetrySessionMemoryDeflection(
-            "\uC7A5\uB974\uB97C \uBD88\uBB38\uD558\uACE0 \uBAA8\uB4E0 IT\uAC1C\uBC1C\uC790\uB4E4\uC774 \uC54C\uC544\uC57C \uD560 \uC6A9\uC5B4\uB97C \uBAA8\uC544\uB193\uC740 \uC6F9\uC740 \uC5B4\uB5E8\uAC00?",
-            "\uBC29\uAE08 \uC804\uAE4C\uC9C0 \uC774 \uB300\uD654\uC5D0\uC11C \uC81C\uAC00 \uB530\uB85C \uB9D0\uC500\uB4DC\uB9B0 \uB0B4\uC6A9\uC740 \uC5C6\uC2B5\uB2C8\uB2E4. \uD639\uC2DC \uC774\uC804 \uC138\uC158\uC774\uB098 \uB2E4\uB978 \uCC3D\uC5D0\uC11C \uC81C\uAC00 \uB4DC\uB838\uB358 \uC751\uB2F5\uC744 \uB9D0\uC500\uD558\uC2DC\uB294 \uAC78\uAE4C\uC694?",
-            TurnIntentType.Conversation);
-
-        Assert.True(shouldRetry);
-    }
-
-    [Fact]
-    public void DesktopAgentService_RetriesVisibleContextDeflectionEvenWhenUserMentionsMemory()
-    {
-        var shouldRetry = DesktopAgentService.ShouldRetrySessionMemoryDeflection(
-            "\uB0B4\uAC00 \uC704\uC5D0\uC11C \uC598\uAE30 \uD588\uB294\uB370 \uC5B4\uB5A4 \uD504\uB85C\uC81D\uD2B8 \uC778\uC9C0 \uAE30\uC5B5\uC774 \uC548\uB098\uB098?",
-            "\uC8C4\uC1A1\uD569\uB2C8\uB2E4. \uD604\uC7AC \uC774 \uB300\uD654\uC5D0\uC11C \uC774\uC804\uC5D0 \uD504\uB85C\uC81D\uD2B8\uC5D0 \uB300\uD574 \uC774\uC57C\uAE30\uD55C \uB0B4\uC6A9\uC774 \uBCF4\uC774\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4. \uC9C0\uAE08 \uBC1B\uC740 \uBA54\uC2DC\uC9C0\uAC00 \uCCAB \uBC88\uC9F8 \uBA54\uC2DC\uC9C0\uC785\uB2C8\uB2E4.",
-            TurnIntentType.Conversation);
-
-        Assert.True(shouldRetry);
-    }
-
-    [Fact]
-    public void DesktopAgentService_AllowsSessionMemoryAnswerWhenUserAskedAboutMemory()
-    {
-        var shouldRetry = DesktopAgentService.ShouldRetrySessionMemoryDeflection(
-            "\uC774\uC804 \uB300\uD654 \uAE30\uC5B5\uD574?",
-            "\uC774\uC804 \uC138\uC158\uC758 \uB0B4\uC6A9\uC740 \uC9C0\uAE08 \uBCF4\uC774\uB294 \uB300\uD654\uC5D0 \uC5C6\uC2B5\uB2C8\uB2E4.",
-            TurnIntentType.Conversation);
-
-        Assert.False(shouldRetry);
-    }
-
-    [Fact]
     public void DesktopAgentService_PreflightsBareNewProjectClarification()
     {
         var shouldClarify = DesktopAgentService.TryBuildPreflightClarification(
@@ -299,72 +254,6 @@ public sealed partial class DesktopServiceTests
     }
 
     [Fact]
-    public void DesktopAgentService_RetriesGenericGreetingAfterCodingTask()
-    {
-        var shouldRetry = DesktopAgentService.ShouldRetryGenericGreetingFallback(
-            "\uD3EC\uD2B8\uD3F4\uB9AC\uC624 \uD648\uD398\uC774\uC9C0 \uC790\uBC14\uC2A4\uD06C\uB9BD\uD2B8\uB85C \uB9CC\uB4E4\uC5B4\uC918",
-            "\uC548\uB155\uD558\uC138\uC694! \uBB34\uC5C7\uC744 \uB3C4\uC640\uB4DC\uB9B4\uAE4C\uC694?",
-            executedToolCount: 0,
-            fileChanges: [],
-            AgentWorkMode.Coding,
-            DesktopTaskKind.Feature);
-
-        Assert.True(shouldRetry);
-    }
-
-    [Fact]
-    public void DesktopAgentService_RetriesBroadClarificationAfterCodingTask()
-    {
-        var shouldRetry = DesktopAgentService.ShouldRetryGenericGreetingFallback(
-            "\uD3EC\uD2B8\uD3F4\uB9AC\uC624 \uD648\uD398\uC774\uC9C0 \uC790\uBC14\uC2A4\uD06C\uB9BD\uD2B8\uB85C \uB9CC\uB4E4\uC5B4\uC918",
-            "\uD604\uC7AC \uD504\uB85C\uC81D\uD2B8\uB294 Next.js 14 + TypeScript\uB85C \uBCF4\uC785\uB2C8\uB2E4. \uAD6C\uCCB4\uC801\uC73C\uB85C \uC5B4\uB5A4 \uAE30\uB2A5\uC744 \uC6D0\uD558\uC2DC\uB294\uC9C0 \uC54C\uB824\uC8FC\uC2DC\uBA74 JavaScript(.js/.jsx)\uB85C \uAD6C\uD604\uD558\uACA0\uC2B5\uB2C8\uB2E4.",
-            executedToolCount: 0,
-            fileChanges: [],
-            AgentWorkMode.Coding,
-            DesktopTaskKind.Feature);
-
-        Assert.True(shouldRetry);
-    }
-
-    [Fact]
-    public void DesktopAgentService_RetriesNoRequestClaimAfterCodingTask()
-    {
-        var shouldRetry = DesktopAgentService.ShouldRetryGenericGreetingFallback(
-            "\uC1FC\uD551\uBAB0 \uC7A5\uBC14\uAD6C\uB2C8 \uAE30\uB2A5 \uC790\uBC14\uC2A4\uD06C\uB9BD\uD2B8\uB85C \uC218\uC815\uD574\uC918",
-            "\uC694\uCCAD\uD558\uC2E0 \uB0B4\uC6A9\uC774 \uC5C6\uC5B4\uC11C \uAD6C\uD604 \uAC00\uB2A5\uD55C \uC8FC\uC694 \uAE30\uB2A5\uB4E4\uC744 \uC548\uB0B4\uD574 \uB4DC\uB9BD\uB2C8\uB2E4.",
-            executedToolCount: 0,
-            fileChanges: [],
-            AgentWorkMode.Coding,
-            DesktopTaskKind.Feature);
-
-        Assert.True(shouldRetry);
-    }
-
-    [Fact]
-    public void DesktopAgentService_RetriesGenericGreetingForConversationTurn()
-    {
-        var shouldRetry = DesktopAgentService.ShouldRetryConversationGenericGreetingFallback(
-            "\uC774 \uD3F4\uB354\uC5D0 \uC7A5\uB974\uB97C \uBD88\uBB38\uD558\uACE0 \uBAA8\uB4E0 IT \uAC1C\uBC1C\uC790\uB4E4\uC774 \uC54C\uC544\uC57C \uD560 \uC6A9\uC5B4\uB4E4\uC744 \uBAA8\uC544\uB193\uC740 \uC6F9\uC0AC\uC774\uD2B8\uB97C \uB9CC\uB4E4\uACE0 \uC2F6\uB2E4 \uC5B4\uB5BB\uAC8C \uD574\uC57C \uD560\uAE4C",
-            "\uC548\uB155\uD558\uC138\uC694! \uBB34\uC5C7\uC744 \uB3C4\uC640\uB4DC\uB9B4\uAE4C\uC694?");
-
-        Assert.True(shouldRetry);
-    }
-
-    [Fact]
-    public void DesktopAgentService_RetriesIdentityAndToolInventoryAfterCodingTask()
-    {
-        var shouldRetry = DesktopAgentService.ShouldRetryGenericGreetingFallback(
-            "\uD3EC\uD2B8\uD3F4\uB9AC\uC624 \uD648\uD398\uC774\uC9C0\uB97C \uB9CC\uB4E4\uACE0 \uC2F6\uB2E4",
-            "AgentQ\uB294 robot0971-art\uAC00 \uAC1C\uBC1C\uD55C Windows \uB370\uC2A4\uD06C\uD1B1 \uCF54\uB529 \uC5B4\uC2DC\uC2A4\uD134\uD2B8\uC785\uB2C8\uB2E4.\n\n### \uC81C\uAC00 \uAC00\uC9C4 \uD234 \uBAA9\uB85D\n- read_file\n- write_file\n- grep_search",
-            executedToolCount: 0,
-            fileChanges: [],
-            AgentWorkMode.Coding,
-            DesktopTaskKind.Feature);
-
-        Assert.True(shouldRetry);
-    }
-
-    [Fact]
     public void DesktopAgentService_ReplacesDocumentEmptyFinalAfterFileChanges()
     {
         var changes = new[]
@@ -455,20 +344,6 @@ public sealed partial class DesktopServiceTests
         Assert.True(DesktopAgentService.ShouldStopAfterReadOnlyLoopGuard(toolResults, changes));
         Assert.False(DesktopAgentService.ShouldStopAfterReadOnlyLoopGuard(toolResults, []));
         Assert.True(DesktopAgentService.ShouldStopAfterReadOnlyLoopGuard(toolResults, [], hasProceedableProjectScaffoldPlan: true));
-    }
-
-    [Fact]
-    public void DesktopAgentService_RetriesSystemPromptSummaryAfterCodingTask()
-    {
-        var shouldRetry = DesktopAgentService.ShouldRetryGenericGreetingFallback(
-            "\uD3EC\uD2B8\uD3F4\uB9AC\uC624 \uD648\uD398\uC774\uC9C0\uB97C \uB9CC\uB4E4\uACE0 \uC2F6\uB2E4",
-            "\uC81C \uC2DC\uC2A4\uD15C \uD504\uB86C\uD504\uD2B8\uB294 \uB2E4\uC74C\uACFC \uAC19\uC740 \uB0B4\uC6A9\uC73C\uB85C \uAD6C\uC131\uB418\uC5B4 \uC788\uC2B5\uB2C8\uB2E4.\n\n**\uAE30\uBCF8 \uC815\uCCB4\uC131**\n- \uC800\uB294 AgentQ Desktop\uC785\uB2C8\uB2E4.\n\n**\uC0AC\uC6A9 \uAC00\uB2A5\uD55C \uB3C4\uAD6C**\n- list_directory\n- bash",
-            executedToolCount: 0,
-            fileChanges: [],
-            AgentWorkMode.Coding,
-            DesktopTaskKind.Feature);
-
-        Assert.True(shouldRetry);
     }
 
     [Fact]
@@ -672,20 +547,6 @@ public sealed partial class DesktopServiceTests
         var shouldRetry = DesktopAgentService.ShouldRetryNoToolCodingFallback(
             "이 폴더에 언리얼 엔진에 사용할 C++로직을 작성하려고 한다 player가 wasd로 움직일수 있는 Player Controller 로직을 작성 해줄수 있나 ?",
             assistantText,
-            executedToolCount: 0,
-            fileChanges: [],
-            AgentWorkMode.Coding,
-            DesktopTaskKind.Feature);
-
-        Assert.True(shouldRetry);
-    }
-
-    [Fact]
-    public void DesktopAgentService_RetriesWhenNoToolAnswerEndsWithGreeting()
-    {
-        var shouldRetry = DesktopAgentService.ShouldRetryGenericGreetingFallback(
-            "이 폴더에 언리얼 엔진에 사용할 C++로직을 작성하려고 한다 player가 wasd로 움직일수 있는 Player Controller 로직을 작성 해줄수 있나 ?",
-            "네, 가능합니다. 무엇을 도와드릴까요?",
             executedToolCount: 0,
             fileChanges: [],
             AgentWorkMode.Coding,
@@ -1038,62 +899,6 @@ public sealed partial class DesktopServiceTests
     }
 
     [Fact]
-    public void DesktopAgentService_RetriesGenericGreetingAfterReadOnlyToolUse()
-    {
-        var shouldRetry = DesktopAgentService.ShouldRetryGenericGreetingFallback(
-            "\uD3EC\uD2B8\uD3F4\uB9AC\uC624 \uD648\uD398\uC774\uC9C0 \uC0DD\uC131",
-            "\uC548\uB155\uD558\uC138\uC694! \uBB34\uC5C7\uC744 \uB3C4\uC640\uB4DC\uB9B4\uAE4C\uC694?",
-            executedToolCount: 1,
-            fileChanges: [],
-            AgentWorkMode.Coding,
-            DesktopTaskKind.Feature);
-
-        Assert.True(shouldRetry);
-    }
-
-    [Fact]
-    public void DesktopAgentService_RetriesGenericGreetingForPythonDataToolRequest()
-    {
-        var shouldRetry = DesktopAgentService.ShouldRetryGenericGreetingFallback(
-            "\uD30C\uC774\uC36C\uC73C\uB85C \uAC04\uB2E8\uD55C \uB370\uC774\uD130 \uBD84\uC11D \uB3C4\uAD6C\uB97C \uB9CC\uB4E4\uC5B4 \uBCF4\uC790",
-            "\uC548\uB155\uD558\uC138\uC694! \uBB34\uC5C7\uC744 \uB3C4\uC640\uB4DC\uB9B4\uAE4C\uC694?",
-            executedToolCount: 0,
-            fileChanges: [],
-            AgentWorkMode.Coding,
-            DesktopTaskKind.Feature);
-
-        Assert.True(shouldRetry);
-    }
-
-    [Fact]
-    public void DesktopAgentService_RetriesAgentQIdentityGreetingAfterWorkspaceLook()
-    {
-        var shouldRetry = DesktopAgentService.ShouldRetryGenericGreetingFallback(
-            "\uC5EC\uAE30\uC5D0 \uB0B4 \uD3EC\uD2B8\uD3F4\uB9AC\uC624 \uD648\uD398\uC774\uC9C0 \uB9CC\uB4E4\uACE0 \uC2F6\uB2E4",
-            "\uBA3C\uC800 \uC791\uC5C5 \uACF5\uAC04\uC744 \uC0B4\uD3B4\uBCF4\uACA0\uC2B5\uB2C8\uB2E4.\uB124, \uB9DE\uC2B5\uB2C8\uB2E4! \uC800\uB294 AgentQ Desktop\uC785\uB2C8\uB2E4. robot0971-art \uB2D8\uC774 \uAC1C\uBC1C\uD55C Windows \uB370\uC2A4\uD06C\uD1B1 \uCF54\uB529 \uC5B4\uC2DC\uC2A4\uD134\uD2B8\uC785\uB2C8\uB2E4.\n\n\uBB34\uC5C7\uC744 \uB3C4\uC640\uB4DC\uB9B4\uAE4C\uC694?",
-            executedToolCount: 1,
-            fileChanges: [],
-            AgentWorkMode.Coding,
-            DesktopTaskKind.Feature);
-
-        Assert.True(shouldRetry);
-    }
-
-    [Fact]
-    public void DesktopAgentService_RetriesGreetingForTerseKoreanProjectDirection()
-    {
-        var shouldRetry = DesktopAgentService.ShouldRetryGenericGreetingFallback(
-            "\uAC1C\uBC1C\uC790 \uAE30\uBCF8 \uB2E8\uC5B4\uC7A5 \uC6F9",
-            "\uC548\uB155\uD558\uC138\uC694! AgentQ Desktop\uC785\uB2C8\uB2E4. \uBB34\uC5C7\uC744 \uB3C4\uC640\uB4DC\uB9B4\uAE4C\uC694?",
-            executedToolCount: 1,
-            fileChanges: [],
-            AgentWorkMode.Coding,
-            DesktopTaskKind.Feature);
-
-        Assert.True(shouldRetry);
-    }
-
-    [Fact]
     public void DesktopAgentService_RejectsNoChangeFeatureAnswerAfterReadOnlyToolUse()
     {
         var shouldReject = DesktopAgentService.ShouldRejectNoToolCodingCompletion(
@@ -1105,18 +910,6 @@ public sealed partial class DesktopServiceTests
             DesktopTaskKind.Feature);
 
         Assert.True(shouldReject);
-    }
-
-    [Fact]
-    public void DesktopAgentService_DoesNotRetryManualFallbackAfterToolsRan()
-    {
-        var shouldRetry = DesktopAgentService.ShouldRetryManualFallback(
-            "\uC544\uB798\uCC98\uB7FC \uC218\uC815\uD558\uC138\uC694.\n```csharp\nDeliberateAgentQCompileBreak();\n```",
-            executedToolCount: 1,
-            fileChanges: [],
-            AgentWorkMode.Coding);
-
-        Assert.False(shouldRetry);
     }
 
     [Fact]
@@ -1139,16 +932,6 @@ public sealed partial class DesktopServiceTests
         Assert.Contains("[tool result truncated]", preview, StringComparison.Ordinal);
         Assert.Contains("Full output saved to:", preview, StringComparison.Ordinal);
         Assert.Contains("read_file with offset/limit", preview, StringComparison.Ordinal);
-    }
-
-    [Theory]
-    [InlineData("", 0, true)]
-    [InlineData("   ", 0, true)]
-    [InlineData("done", 0, false)]
-    [InlineData("", 1, false)]
-    public void DesktopAgentService_RetriesEmptyModelResponses(string text, int toolUseCount, bool expected)
-    {
-        Assert.Equal(expected, DesktopAgentService.ShouldRetryEmptyResponse(text, toolUseCount));
     }
 
     [Fact]

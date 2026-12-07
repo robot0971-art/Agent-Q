@@ -203,10 +203,8 @@ UI는 `DesktopLocalServerState` 콜백으로 서버 상태를 받아 하단 바�
 
 AgentQ는 LLM 응답만 믿지 않고 코드 레벨 guardrail을 둔다.
 
-- Empty response guard
+- Empty response guard (재시도 없이 실패로 보고)
 - No-tool coding guard
-- Generic greeting guard
-- Manual fallback guard
 - Read-only loop guard
 - TaskContract completion checker
 - Irrelevant final response guard

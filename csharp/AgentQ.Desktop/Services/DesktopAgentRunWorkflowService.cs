@@ -529,10 +529,6 @@ public sealed class DesktopAgentRunWorkflowService(
                 {
                     RecordTelemetry(ToNoToolGuardTelemetryEventType(title), workspaceRoot, config.Provider, config.Model, succeeded: true, detail: detail ?? title);
                 }
-                else if (title.StartsWith("Greeting guard:", StringComparison.OrdinalIgnoreCase))
-                {
-                    RecordTelemetry("greeting_guard_retry", workspaceRoot, config.Provider, config.Model, succeeded: true, detail: detail ?? title);
-                }
             },
             OnToolExecution = toolName =>
             {

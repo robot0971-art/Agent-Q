@@ -11,13 +11,11 @@ namespace AgentQ.Desktop.Services;
 // accepted as the final turn output.
 public sealed partial class DesktopAgentService
 {
-    // Each retry kind is used at most once per SendAsync turn.
+    // The task-contract retry and the no-tool coding retry share one corrective retry per
+    // SendAsync turn.
     private sealed class NoToolRetryState
     {
-        public bool ManualFallbackRetryUsed { get; set; }
-        public bool GenericGreetingRetryUsed { get; set; }
-        public bool EmptyResponseRetryUsed { get; set; }
-        public bool SessionMemoryDeflectionRetryUsed { get; set; }
+        public bool CorrectiveRetryUsed { get; set; }
     }
 
     private async Task<string?> HandleNoToolResponseAsync(
@@ -58,27 +56,8 @@ public sealed partial class DesktopAgentService
             effectiveWorkspaceRoot,
             config,
             $"trace={turnTraceId}; step={step}; intent={turnIntent.Type}; action={turnIntent.ActionKind}; concrete={turnIntent.IsConcreteEnough}; taskKind={taskProfile.Kind}; taskContract={taskContract.Intent}; executedTools={executedToolCount}; fileChanges={fileChanges.Count}; candidatePreview=\"{DesktopPromptBuilder.Truncate(candidateText.ReplaceLineEndings(" "), 1000)}\"");
-        if (ShouldRetryEmptyResponse(candidateText, response.ToolUses.Count))
+        if (response.ToolUses.Count == 0 && string.IsNullOrWhiteSpace(candidateText))
         {
-            if (!retryState.EmptyResponseRetryUsed)
-            {
-                retryState.EmptyResponseRetryUsed = true;
-                builder.Clear();
-                _messages.Add(ChatMessage.UserText(skillToolUseRequired
-                    ? "Your previous assistant turn was empty and used no tools. Retry now. An active AgentQ system skill requires tool use for this file-producing task; call the appropriate workspace/scaffold tools instead of answering in prose."
-                    : "Your previous assistant turn was empty and used no tools. Retry now. Use workspace tools when this is a coding task; otherwise give a concise answer. Do not return an empty response."));
-                toolCallbacks?.OnRunStep?.Invoke(
-                    AgentRunState.Generating,
-                    "Retrying empty response",
-                    "The model returned no text and no tool calls.");
-                RecordDiagnostic(
-                    "guard_retry_empty_response",
-                    effectiveWorkspaceRoot,
-                    config,
-                    $"trace={turnTraceId}; step={step}; candidatePreview=\"{DesktopPromptBuilder.Truncate(candidateText.ReplaceLineEndings(" "), 500)}\"");
-                return null;
-            }
-
             const string emptyResponseMessage = "Model response was empty. Please retry, or switch to a different model/provider if this repeats.";
             builder.Append(emptyResponseMessage);
             onDelta?.Invoke(emptyResponseMessage);
@@ -102,27 +81,6 @@ public sealed partial class DesktopAgentService
             return emptyResponseMessage;
         }
 
-        if (!retryState.ManualFallbackRetryUsed &&
-            ShouldRetryManualFallback(candidateText, executedToolCount, fileChanges, workMode))
-        {
-            retryState.ManualFallbackRetryUsed = true;
-            builder.Clear();
-            var retryInstruction =
-                "Your previous answer gave manual code or copy/paste style instructions without using available tools. " +
-                "Use the available workspace tools now: inspect the relevant files, apply the smallest safe edit, run focused verification when useful, then give a concise changed-files/root-cause/action/verification summary.";
-            _messages.Add(ChatMessage.UserText(retryInstruction));
-            toolCallbacks?.OnRunStep?.Invoke(
-                AgentRunState.Planning,
-                "Retrying with tools",
-                "Manual fallback detected before any workspace action.");
-            RecordDiagnostic(
-                "guard_retry_manual_fallback",
-                effectiveWorkspaceRoot,
-                config,
-                $"trace={turnTraceId}; step={step}; candidatePreview=\"{DesktopPromptBuilder.Truncate(candidateText.ReplaceLineEndings(" "), 700)}\"");
-            return null;
-        }
-
         var shouldRetryNoToolCoding =
             turnIntent.Type != TurnIntentType.Conversation &&
             ShouldRetryNoToolCodingFallback(
@@ -133,25 +91,11 @@ public sealed partial class DesktopAgentService
                 workMode,
                 taskProfile.Kind,
                 skillToolUseRequired);
-        var shouldRetryGenericGreeting =
-            turnIntent.Type != TurnIntentType.Conversation &&
-            ShouldRetryGenericGreetingFallback(
-                userText,
-                candidateText,
-                executedToolCount,
-                fileChanges,
-                workMode,
-                taskProfile.Kind);
-        var shouldRetryConversationGenericGreeting =
-            turnIntent.Type == TurnIntentType.Conversation &&
-            ShouldRetryConversationGenericGreetingFallback(
-                userText,
-                candidateText);
 
-        if (!retryState.GenericGreetingRetryUsed &&
+        if (!retryState.CorrectiveRetryUsed &&
             TaskContractCompletionChecker.ShouldRetry(taskContract, candidateText, executedCommands, workMode, replayEntries))
         {
-            retryState.GenericGreetingRetryUsed = true;
+            retryState.CorrectiveRetryUsed = true;
             builder.Clear();
             var retryInstruction = TaskContractCompletionChecker.BuildRetryInstruction(taskContract);
             await _executionLessonMemoryService.RecordContractFailureAsync(effectiveWorkspaceRoot, taskContract, userText, candidateText, ct);
@@ -174,28 +118,6 @@ public sealed partial class DesktopAgentService
                 effectiveWorkspaceRoot,
                 config,
                 $"trace={turnTraceId}; step={step}; taskContract={taskContract.Intent}; executedTools={executedToolCount}; fileChanges={fileChanges.Count}; candidatePreview=\"{DesktopPromptBuilder.Truncate(candidateText.ReplaceLineEndings(" "), 700)}\"");
-            return null;
-        }
-
-        if (!retryState.SessionMemoryDeflectionRetryUsed &&
-            ShouldRetrySessionMemoryDeflection(userText, candidateText, turnIntent.Type))
-        {
-            retryState.SessionMemoryDeflectionRetryUsed = true;
-            builder.Clear();
-            const string retryInstruction =
-                "Your previous answer incorrectly talked about prior conversations, sessions, windows, memory, or missing context. " +
-                "The user did not ask about memory. Retry now in Korean and answer the latest user question directly. " +
-                "Do not mention previous conversations, sessions, other windows, memory, or missing context.";
-            _messages.Add(ChatMessage.UserText(retryInstruction));
-            toolCallbacks?.OnRunStep?.Invoke(
-                AgentRunState.Planning,
-                "Conversation guard: retry",
-                "The assistant deflected to session/memory context instead of answering the user's consultation question.");
-            RecordDiagnostic(
-                "guard_retry_session_memory_deflection",
-                effectiveWorkspaceRoot,
-                config,
-                $"trace={turnTraceId}; step={step}; candidatePreview=\"{DesktopPromptBuilder.Truncate(candidateText.ReplaceLineEndings(" "), 700)}\"");
             return null;
         }
 
@@ -223,28 +145,23 @@ public sealed partial class DesktopAgentService
                 $"trace={turnTraceId}; step={step}; taskContract={taskContract.Intent}; message=\"{DesktopPromptBuilder.Truncate(message.ReplaceLineEndings(" "), 500)}\"; candidatePreview=\"{DesktopPromptBuilder.Truncate(candidateText.ReplaceLineEndings(" "), 700)}\"");
         }
 
-        if (!retryState.GenericGreetingRetryUsed &&
-            (shouldRetryNoToolCoding || shouldRetryGenericGreeting || shouldRetryConversationGenericGreeting))
+        if (!retryState.CorrectiveRetryUsed && shouldRetryNoToolCoding)
         {
-            retryState.GenericGreetingRetryUsed = true;
+            retryState.CorrectiveRetryUsed = true;
             builder.Clear();
-            var retryInstruction = shouldRetryConversationGenericGreeting
-                ? BuildConversationRetryInstruction()
-                : BuildNoToolRetryInstruction(projectScaffoldPlan, skillToolUseRequired);
+            var retryInstruction = BuildNoToolRetryInstruction(projectScaffoldPlan, skillToolUseRequired);
             _messages.Add(ChatMessage.UserText(retryInstruction));
             var retryReason = HasProceedableProjectScaffoldPlan(projectScaffoldPlan)
                 ? "Assistant answered without calling create_project_scaffold for a prepared scaffold plan."
                 : skillToolUseRequired
                     ? "An active system skill requires workspace/scaffold tool use for this file-producing task."
-                    : shouldRetryConversationGenericGreeting
-                        ? "Assistant reset into a generic greeting instead of answering the consultation turn."
-                        : "Assistant answered with a generic greeting before using workspace tools.";
+                    : "Assistant answered a coding task without using workspace tools.";
             toolCallbacks?.OnRunStep?.Invoke(
                 AgentRunState.Planning,
-                shouldRetryConversationGenericGreeting || shouldRetryGenericGreeting ? "Greeting guard: retry" : "No-tool guard: retry",
+                "No-tool guard: retry",
                 BuildNoToolGuardDetail(
                     "retry",
-                    $"{retryReason} triggerNoTool={shouldRetryNoToolCoding}; triggerGenericGreeting={shouldRetryGenericGreeting}; retryInstruction=\"{DesktopPromptBuilder.Truncate(retryInstruction.ReplaceLineEndings(" "), 500)}\"",
+                    $"{retryReason} retryInstruction=\"{DesktopPromptBuilder.Truncate(retryInstruction.ReplaceLineEndings(" "), 500)}\"",
                     userText,
                     candidateText,
                     executedToolCount,
@@ -253,10 +170,10 @@ public sealed partial class DesktopAgentService
                     taskProfile.Kind,
                     skillToolUseRequired));
             RecordDiagnostic(
-                shouldRetryConversationGenericGreeting || shouldRetryGenericGreeting ? "guard_retry_greeting" : "guard_retry_no_tool",
+                "guard_retry_no_tool",
                 effectiveWorkspaceRoot,
                 config,
-                $"trace={turnTraceId}; step={step}; triggerNoTool={shouldRetryNoToolCoding}; triggerGenericGreeting={shouldRetryGenericGreeting}; triggerConversationGenericGreeting={shouldRetryConversationGenericGreeting}; candidatePreview=\"{DesktopPromptBuilder.Truncate(candidateText.ReplaceLineEndings(" "), 700)}\"");
+                $"trace={turnTraceId}; step={step}; candidatePreview=\"{DesktopPromptBuilder.Truncate(candidateText.ReplaceLineEndings(" "), 700)}\"");
             return null;
         }
 
