@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace AgentQ.Desktop.Services;
 
-internal static class DesktopToolInputParser
+public static class DesktopToolInputParser
 {
     public static Dictionary<string, object?> Parse(object? input)
     {
@@ -13,6 +13,56 @@ internal static class DesktopToolInputParser
             IReadOnlyDictionary<string, object?> values => new Dictionary<string, object?>(values, StringComparer.Ordinal),
             _ => []
         };
+    }
+
+    // Like Parse, but reports input that is not a JSON object instead of silently treating it
+    // as empty, so the caller can hand the model an error it can correct. A missing or empty
+    // input still counts as an empty object (models send that for tools without arguments).
+    public static bool TryParse(object? input, out Dictionary<string, object?> values, out string error)
+    {
+        error = string.Empty;
+        switch (input)
+        {
+            case null:
+                values = [];
+                return true;
+            case JsonElement json when json.ValueKind == JsonValueKind.Object:
+                values = ParseObject(json);
+                return true;
+            case JsonElement json when json.ValueKind is JsonValueKind.Undefined or JsonValueKind.Null:
+                values = [];
+                return true;
+            case JsonElement json:
+                values = [];
+                error = $"Tool input must be a JSON object, but got {json.ValueKind}.";
+                return false;
+            case string rawJson when string.IsNullOrWhiteSpace(rawJson):
+                values = [];
+                return true;
+            case string rawJson:
+                try
+                {
+                    using var document = JsonDocument.Parse(rawJson);
+                    if (document.RootElement.ValueKind != JsonValueKind.Object)
+                    {
+                        values = [];
+                        error = $"Tool input must be a JSON object, but got {document.RootElement.ValueKind}.";
+                        return false;
+                    }
+
+                    values = ParseObject(document.RootElement);
+                    return true;
+                }
+                catch (JsonException ex)
+                {
+                    values = [];
+                    error = $"Tool input is not valid JSON: {ex.Message}";
+                    return false;
+                }
+            default:
+                values = Parse(input);
+                return true;
+        }
     }
 
     private static Dictionary<string, object?> ParseRawJson(string rawJson)

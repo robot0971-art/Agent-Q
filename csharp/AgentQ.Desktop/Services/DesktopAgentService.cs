@@ -50,7 +50,7 @@ public sealed partial class DesktopAgentService : IDesktopLlmProviderFactory
     private const int DefaultMaxToolSteps = 50;
     private const int ReadonlyMaxToolSteps = 20;
     private const int MaxConfiguredToolSteps = 100;
-    private const int MaxToolResultChars = 24000;
+    internal const int MaxToolResultChars = 24000;
     private const int MaxChangeSnapshotChars = 160000;
     private const int MaxTextAttachmentChars = 60000;
     private const int RepeatedReadOnlyToolLimit = 3;
@@ -2878,7 +2878,7 @@ public sealed partial class DesktopAgentService : IDesktopLlmProviderFactory
         }
     }
 
-    private static ToolReplayEntry CreateReplayEntry(
+    internal static ToolReplayEntry CreateReplayEntry(
         string toolName,
         string toolId,
         string inputJson,
@@ -2935,7 +2935,7 @@ public sealed partial class DesktopAgentService : IDesktopLlmProviderFactory
             confidence.DisplayText);
     }
 
-    private static void TrackExecutedCommand(
+    internal static void TrackExecutedCommand(
         string toolName,
         IReadOnlyDictionary<string, object?> input,
         List<string> executedCommands)
@@ -3085,7 +3085,7 @@ public sealed partial class DesktopAgentService : IDesktopLlmProviderFactory
         }
     }
 
-    private static async Task<bool> RequestToolPermissionAsync(
+    internal static async Task<bool> RequestToolPermissionAsync(
         ITool tool,
         string inputJson,
         AgentWorkMode workMode,
@@ -3129,7 +3129,7 @@ public sealed partial class DesktopAgentService : IDesktopLlmProviderFactory
         return allowed;
     }
 
-    private static async Task<FileSnapshot?> CaptureFileSnapshotAsync(
+    internal static async Task<FileSnapshot?> CaptureFileSnapshotAsync(
         string toolName,
         IReadOnlyDictionary<string, object?> input,
         string workspaceRoot,
@@ -3238,7 +3238,7 @@ public sealed partial class DesktopAgentService : IDesktopLlmProviderFactory
         }
     }
 
-    private static IReadOnlyList<string> ExtractProjectScaffoldCreatedFiles(string toolResult)
+    internal static IReadOnlyList<string> ExtractProjectScaffoldCreatedFiles(string toolResult)
     {
         if (string.IsNullOrWhiteSpace(toolResult))
         {
@@ -3290,7 +3290,7 @@ public sealed partial class DesktopAgentService : IDesktopLlmProviderFactory
                string.Equals(toolName, "hybrid_search", StringComparison.OrdinalIgnoreCase);
     }
 
-    private static bool TryResolveWorkspaceFile(string path, string workspaceRoot, out string fullPath)
+    internal static bool TryResolveWorkspaceFile(string path, string workspaceRoot, out string fullPath)
     {
         fullPath = string.Empty;
         try
@@ -3316,7 +3316,7 @@ public sealed partial class DesktopAgentService : IDesktopLlmProviderFactory
         }
     }
 
-    private static async Task<string> ReadSnapshotTextAsync(string path, CancellationToken ct)
+    internal static async Task<string> ReadSnapshotTextAsync(string path, CancellationToken ct)
     {
         try
         {
