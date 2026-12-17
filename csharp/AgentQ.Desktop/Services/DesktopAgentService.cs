@@ -68,6 +68,7 @@ public sealed partial class DesktopAgentService : IDesktopLlmProviderFactory
     private readonly WorkspaceAnalysisService _workspaceAnalysisService;
     private readonly SystemSkillService _systemSkillService;
     private readonly List<ChatMessage> _messages = [];
+    private string _conversationSessionId = NewConversationSessionId();
     private readonly ConversationCompactor _compactor = new();
     private readonly TaskDecomposer _taskDecomposer = new();
     private readonly ProjectScaffoldPlanner _projectScaffoldPlanner = new();
@@ -974,10 +975,13 @@ public sealed partial class DesktopAgentService : IDesktopLlmProviderFactory
             """;
     }
 
+    private static string NewConversationSessionId() => Guid.NewGuid().ToString("N");
+
     public void ClearConversation()
     {
         _messages.Clear();
         _agentLoop?.ClearConversation();
+        _conversationSessionId = NewConversationSessionId();
     }
 
     public static bool ShouldReplaceIrrelevantFinalAfterChanges(
@@ -2392,7 +2396,10 @@ public sealed partial class DesktopAgentService : IDesktopLlmProviderFactory
         ILlmProvider provider = config.Provider.ToLowerInvariant() switch
         {
             "openai" => new OpenAiCompatibleProvider(CreateOpenAiClient(config.BaseUrl, config.ApiKey), ResolveModel(config, "gpt-4o")),
-            "opencode-go" => new OpenAiCompatibleProvider(CreateOpenAiClient(config.BaseUrl, config.ApiKey), ResolveModel(config, "gpt-4o"), name: "opencode-go"),
+            "opencode-go" => new OpenAiCompatibleProvider(CreateOpenAiClient(config.BaseUrl, config.ApiKey), ResolveModel(config, "gpt-4o"), name: "opencode-go")
+            {
+                SessionId = _conversationSessionId
+            },
             "anthropic" => new AnthropicProvider(CreateAnthropicClient(config.BaseUrl), config.ApiKey),
             _ => new OpenAiCompatibleProvider(CreateOpenAiClient(config.BaseUrl, config.ApiKey), ResolveModel(config, "gpt-4o"), name: config.Provider)
         };

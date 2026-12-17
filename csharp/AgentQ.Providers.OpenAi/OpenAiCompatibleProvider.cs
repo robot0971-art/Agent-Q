@@ -17,6 +17,14 @@ public class OpenAiCompatibleProvider : ILlmProvider
     private readonly string _model;
     private readonly string _name;
 
+    public const string SessionHeaderName = "x-opencode-session";
+
+    /// <summary>
+    /// 대화 단위로 유지되는 세션 ID. 값이 있으면 모든 요청에 x-opencode-session 헤더로 보낸다
+    /// (opencode-go는 이 헤더가 없으면 400 MissingSessionID로 거절한다).
+    /// </summary>
+    public string? SessionId { get; init; }
+
     /// <summary>
     /// 제공자 이름
     /// </summary>
@@ -62,6 +70,17 @@ public class OpenAiCompatibleProvider : ILlmProvider
         _name = name;
     }
 
+    private HttpRequestMessage CreateHttpRequest(HttpContent content)
+    {
+        var message = new HttpRequestMessage(HttpMethod.Post, "chat/completions") { Content = content };
+        if (!string.IsNullOrWhiteSpace(SessionId))
+        {
+            message.Headers.TryAddWithoutValidation(SessionHeaderName, SessionId);
+        }
+
+        return message;
+    }
+
     /// <summary>
     /// 응답 생성
     /// </summary>
@@ -78,7 +97,8 @@ public class OpenAiCompatibleProvider : ILlmProvider
         var json = JsonSerializer.Serialize(request, GetJsonOptions());
 
         using var content = new StringContent(json, Encoding.UTF8, "application/json");
-        using var response = await _httpClient.PostAsync("chat/completions", content, ct);
+        using var requestMsg = CreateHttpRequest(content);
+        using var response = await _httpClient.SendAsync(requestMsg, ct);
         await EnsureSuccessStatusCodeAsync(response, ct);
 
         var body = await response.Content.ReadAsStringAsync(ct);
@@ -103,7 +123,7 @@ public class OpenAiCompatibleProvider : ILlmProvider
         var json = JsonSerializer.Serialize(request, GetJsonOptions());
 
         using var content = new StringContent(json, Encoding.UTF8, "application/json");
-        using var requestMsg = new HttpRequestMessage(HttpMethod.Post, "chat/completions") { Content = content };
+        using var requestMsg = CreateHttpRequest(content);
         using var response = await _httpClient.SendAsync(requestMsg, HttpCompletionOption.ResponseHeadersRead, ct);
         await EnsureSuccessStatusCodeAsync(response, ct);
 

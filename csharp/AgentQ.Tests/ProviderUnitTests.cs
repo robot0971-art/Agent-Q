@@ -291,6 +291,48 @@ public sealed class ProviderUnitTests
         }).ToArray();
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task OpenAiCompatibleProvider_SendsSessionHeaderOnlyWhenSessionIdIsSet(bool stream)
+    {
+        var seen = new List<string?>();
+        var handler = new StubHttpMessageHandler(request =>
+        {
+            seen.Add(request.Headers.TryGetValues(OpenAiCompatibleProvider.SessionHeaderName, out var values)
+                ? string.Join(",", values)
+                : null);
+            var body = stream
+                ? "data: {\"id\":\"c\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"hi\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+                : "{\"id\":\"c\",\"model\":\"m\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"hi\"},\"finish_reason\":\"stop\"}]}";
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(body, Encoding.UTF8, stream ? "text/event-stream" : "application/json")
+            };
+        });
+
+        async Task CallAsync(OpenAiCompatibleProvider provider)
+        {
+            using var _ = provider as IDisposable;
+            if (stream)
+            {
+                await foreach (var chunk in provider.GenerateStreamAsync(CreateContext(), CreateToolDefinitions()))
+                {
+                }
+            }
+            else
+            {
+                await provider.GenerateResponseAsync(CreateContext(), CreateToolDefinitions());
+            }
+        }
+
+        using var client = new HttpClient(handler) { BaseAddress = new Uri("http://localhost/") };
+        await CallAsync(new OpenAiCompatibleProvider(client, "m"));
+        await CallAsync(new OpenAiCompatibleProvider(client, "m", "opencode-go") { SessionId = "session-123" });
+
+        Assert.Equal([null, "session-123"], seen);
+    }
+
     private static HttpClient CreateHttpClient(HttpStatusCode statusCode, string body, string contentType = "application/json")
     {
         var handler = new StubHttpMessageHandler(_ =>

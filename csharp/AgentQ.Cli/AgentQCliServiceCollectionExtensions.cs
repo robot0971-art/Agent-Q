@@ -45,13 +45,16 @@ public static class AgentQCliServiceCollectionExtensions
         return services;
     }
 
+    // One session id per CLI process, so every request of a CLI conversation shares it.
+    private static readonly string ProcessSessionId = Guid.NewGuid().ToString("N");
+
     private static ProviderFactory CreateProviderFactory(IServiceProvider services)
     {
         var httpClientFactory = services.GetRequiredService<IProviderHttpClientFactory>();
         var providerFactory = new ProviderFactory();
         providerFactory.Register("anthropic", (baseUrl, apiKey) => new AnthropicProvider(httpClientFactory, baseUrl, apiKey));
         providerFactory.Register("openai", (baseUrl, apiKey) => new OpenAiCompatibleProvider(httpClientFactory, baseUrl, apiKey));
-        providerFactory.Register("opencode-go", (baseUrl, apiKey) => new OpenAiCompatibleProvider(httpClientFactory, baseUrl, apiKey, name: "opencode-go"));
+        providerFactory.Register("opencode-go", (baseUrl, apiKey) => new OpenAiCompatibleProvider(httpClientFactory, baseUrl, apiKey, name: "opencode-go") { SessionId = ProcessSessionId });
         return providerFactory;
     }
 
