@@ -977,6 +977,7 @@ public sealed partial class DesktopAgentService : IDesktopLlmProviderFactory
     public void ClearConversation()
     {
         _messages.Clear();
+        _agentLoop?.ClearConversation();
     }
 
     public static bool ShouldReplaceIrrelevantFinalAfterChanges(

@@ -88,6 +88,7 @@ public static class ProviderConfigurationSecrets
             DesktopAutoFetchLinks = config.DesktopAutoFetchLinks,
             DesktopWorkMode = config.DesktopWorkMode,
             DesktopMaxToolSteps = config.DesktopMaxToolSteps,
+            DesktopAgentEngine = config.DesktopAgentEngine,
             DesktopUiLanguage = config.DesktopUiLanguage,
             Prompt = config.Prompt,
             ReadPromptFromStdin = config.ReadPromptFromStdin,

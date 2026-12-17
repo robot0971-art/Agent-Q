@@ -24,7 +24,8 @@ public sealed record AgentLoopRequest(
     DesktopToolCallbacks? Callbacks = null,
     Action<string>? OnDelta = null,
     int MaxSteps = AgentLoop.DefaultMaxSteps,
-    string? ExtraInstructions = null);
+    string? ExtraInstructions = null,
+    ChatMessage? UserMessage = null);
 
 public sealed record AgentLoopResult(
     string FinalText,
@@ -84,7 +85,7 @@ public sealed class AgentLoop
             .ToList();
 
         var historyStart = _messages.Count;
-        _messages.Add(ChatMessage.UserText(request.UserText));
+        _messages.Add(request.UserMessage ?? ChatMessage.UserText(request.UserText));
         var maxSteps = Math.Max(1, request.MaxSteps);
         var finalText = new StringBuilder();
 

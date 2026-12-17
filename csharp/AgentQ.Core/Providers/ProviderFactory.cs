@@ -139,6 +139,11 @@ public class ProviderConfiguration
     public int DesktopMaxToolSteps { get; set; } = 0;
 
     /// <summary>
+    /// 데스크톱 에이전트 엔진: "Legacy"(기존 규칙 기반 루프) 또는 "Loop"(모델 주도 AgentLoop)
+    /// </summary>
+    public string DesktopAgentEngine { get; set; } = "Legacy";
+
+    /// <summary>
     /// 데스크톱 UI 표시 언어
     /// </summary>
     public string DesktopUiLanguage { get; set; } = "English";

@@ -270,16 +270,27 @@ public sealed class DesktopAgentRunWorkflowService(
                 });
             var telemetryCallbacks = WrapTelemetryCallbacks(toolCallbacks, workspaceRoot, config);
             var fullText = await Task.Run(async () =>
-                await agentService.SendAsync(
-                    config,
-                    prompt,
-                    attachmentsForRequest,
-                    workspaceRoot,
-                    workMode,
-                    QueueAssistantDelta,
-                    permissionEnforcer,
-                    telemetryCallbacks,
-                    operationCts.Token),
+                DesktopAgentService.UsesAgentLoopEngine(config)
+                    ? await agentService.SendWithAgentLoopAsync(
+                        config,
+                        prompt,
+                        attachmentsForRequest,
+                        workspaceRoot,
+                        workMode,
+                        QueueAssistantDelta,
+                        permissionEnforcer,
+                        telemetryCallbacks,
+                        operationCts.Token)
+                    : await agentService.SendAsync(
+                        config,
+                        prompt,
+                        attachmentsForRequest,
+                        workspaceRoot,
+                        workMode,
+                        QueueAssistantDelta,
+                        permissionEnforcer,
+                        telemetryCallbacks,
+                        operationCts.Token),
                 operationCts.Token);
             FlushAssistantDelta();
             fullText = ModelReasoningTagFilter.Strip(fullText);

@@ -25,6 +25,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
     private double _desktopFontSize = 14;
     private bool _autoAttachWorkspaceContext = true;
     private bool _autoFetchLinks = true;
+    private bool _useAgentLoopEngine;
     private bool _enableScreenshotLlmVisionReview;
     private string _uiLanguage = "English";
     private AgentWorkMode _workMode = AgentWorkMode.Coding;
@@ -444,6 +445,12 @@ public sealed class MainViewModel : INotifyPropertyChanged
     {
         get => _autoFetchLinks;
         set => SetField(ref _autoFetchLinks, value);
+    }
+
+    public bool UseAgentLoopEngine
+    {
+        get => _useAgentLoopEngine;
+        set => SetField(ref _useAgentLoopEngine, value);
     }
 
     public bool EnableScreenshotLlmVisionReview
@@ -887,6 +894,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
             DesktopEnableScreenshotLlmVisionReview = EnableScreenshotLlmVisionReview,
             DesktopWorkMode = WorkMode.ToString(),
             DesktopUiLanguage = UiLanguage,
+            DesktopAgentEngine = UseAgentLoopEngine ? "Loop" : "Legacy",
             DesktopMaxToolSteps = WorkMode switch
             {
                 AgentWorkMode.Readonly => 20,
@@ -914,6 +922,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         DesktopFontSize = config.DesktopFontSize <= 0 ? 14 : config.DesktopFontSize;
         AutoAttachWorkspaceContext = config.DesktopAutoAttachWorkspaceContext;
         AutoFetchLinks = config.DesktopAutoFetchLinks;
+        UseAgentLoopEngine = string.Equals(config.DesktopAgentEngine, "Loop", StringComparison.OrdinalIgnoreCase);
         EnableScreenshotLlmVisionReview = config.DesktopEnableScreenshotLlmVisionReview;
         UiLanguage = string.IsNullOrWhiteSpace(config.DesktopUiLanguage) ? "English" : config.DesktopUiLanguage;
         WorkMode = Enum.TryParse<AgentWorkMode>(config.DesktopWorkMode, ignoreCase: true, out var workMode)

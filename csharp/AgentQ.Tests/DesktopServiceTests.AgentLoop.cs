@@ -1,6 +1,7 @@
 using AgentQ.Core.Models;
 using AgentQ.Core.Providers;
 using AgentQ.Desktop.Services;
+using AgentQ.Desktop.ViewModels;
 using AgentQ.Tools;
 using System.Text.Json;
 using Xunit;
@@ -288,5 +289,43 @@ public sealed partial class DesktopServiceTests
         var prompt = AgentSystemPrompt.Build("C:\\work", AgentWorkMode.Readonly);
 
         Assert.Contains("read-only", prompt);
+    }
+
+    [Theory]
+    [InlineData(true, "Loop")]
+    [InlineData(false, "Legacy")]
+    public void MainViewModel_AgentEngineSettingRoundTripsThroughConfiguration(bool useLoop, string expectedEngine)
+    {
+        var viewModel = new MainViewModel { UseAgentLoopEngine = useLoop };
+
+        var config = viewModel.ToConfiguration();
+        var restored = new MainViewModel();
+        restored.ApplyConfiguration(config);
+
+        Assert.Equal(expectedEngine, config.DesktopAgentEngine);
+        Assert.Equal(useLoop, restored.UseAgentLoopEngine);
+        Assert.Equal(useLoop, DesktopAgentService.UsesAgentLoopEngine(config));
+    }
+
+    [Fact]
+    public void AgentEngine_DefaultsToLegacyAndSurvivesSecretProtection()
+    {
+        Assert.False(DesktopAgentService.UsesAgentLoopEngine(new ProviderConfiguration()));
+
+        var stored = ProviderConfigurationSecrets.ProtectForStorage(new ProviderConfiguration { DesktopAgentEngine = "Loop" });
+
+        Assert.Equal("Loop", stored.DesktopAgentEngine);
+    }
+
+    [Fact]
+    public async Task AgentLoop_UsesPrebuiltUserMessageWhenGiven()
+    {
+        var provider = new LoopScriptedProvider(_ => LoopChunks(LoopText("ok")));
+        var message = ChatMessage.UserText("with attachment notes");
+        var request = CreateLoopRequest(provider, CreateTempDirectory(), "plain text") with { UserMessage = message };
+
+        await CreateAgentLoop().RunAsync(request, CancellationToken.None);
+
+        Assert.Same(message, provider.Requests[0].Messages[0]);
     }
 }
